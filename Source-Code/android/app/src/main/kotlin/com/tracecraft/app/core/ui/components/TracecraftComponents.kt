@@ -1,6 +1,7 @@
 package com.tracecraft.app.core.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -41,6 +45,61 @@ fun TracecraftBrandMark(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
         )
+    }
+}
+
+@Composable
+fun TracecraftLogo(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(92.dp)
+            .background(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.primary,
+                        MaterialTheme.colorScheme.secondary,
+                    ),
+                ),
+                shape = MaterialTheme.shapes.extraLarge,
+            )
+            .padding(20.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(52.dp)) {
+            val center = androidx.compose.ui.geometry.Offset(size.width * 0.4f, size.height * 0.6f)
+            val radius = size.minDimension * 0.24f
+
+            drawCircle(
+                color = Color.White,
+                radius = radius,
+                center = center,
+                style = Stroke(width = size.minDimension * 0.1f),
+            )
+            drawCircle(
+                color = Color.White,
+                radius = size.minDimension * 0.055f,
+                center = androidx.compose.ui.geometry.Offset(size.width * 0.79f, size.height * 0.19f),
+            )
+            val trace = Path().apply {
+                moveTo(center.x + radius * 0.72f, center.y - radius * 0.72f)
+                cubicTo(
+                    size.width * 0.63f,
+                    size.height * 0.31f,
+                    size.width * 0.72f,
+                    size.height * 0.39f,
+                    size.width * 0.79f,
+                    size.height * 0.19f,
+                )
+            }
+            drawPath(
+                path = trace,
+                color = Color.White,
+                style = Stroke(
+                    width = size.minDimension * 0.08f,
+                    cap = StrokeCap.Round,
+                ),
+            )
+        }
     }
 }
 

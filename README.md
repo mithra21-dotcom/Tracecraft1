@@ -34,6 +34,8 @@ Source-Code/android/
         core/navigation/          # Navigation graph and destinations
         core/ui/components/       # Shared Material 3 components
         feature/home/             # Data, domain, and MVVM presentation layers
+        feature/onboarding/       # Intro pages and completion persistence
+        feature/splash/           # Animated launch experience
         feature/settings/         # Settings destination
         ui/theme/                 # Compose theme
       res/                        # Android resources
