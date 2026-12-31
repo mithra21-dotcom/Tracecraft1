@@ -32,6 +32,7 @@ Source-Code/android/
       kotlin/com/tracecraft/app/
         core/di/                  # App container and dependency wiring
         core/navigation/          # Navigation graph and destinations
+        core/ui/components/       # Shared Material 3 components
         feature/home/             # Data, domain, and MVVM presentation layers
         feature/settings/         # Settings destination
         ui/theme/                 # Compose theme
