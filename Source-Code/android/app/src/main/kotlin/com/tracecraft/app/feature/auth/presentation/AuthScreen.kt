@@ -1,5 +1,6 @@
 package com.tracecraft.app.feature.auth.presentation
 
+import android.util.Patterns
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -49,12 +50,17 @@ fun AuthScreen(
     var displayName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var phoneNumber by remember { mutableStateOf("") }
     var validationMessage by remember { mutableStateOf<String?>(null) }
     val isRegister = mode == AuthMode.REGISTER
 
     LaunchedEffect(uiState) {
-        if (uiState is AuthUiState.Authenticated) {
-            onAuthenticated()
+        when (uiState) {
+            is AuthUiState.Authenticated -> onAuthenticated()
+            is AuthUiState.VerificationEmailSent,
+            is AuthUiState.VerificationRequired,
+            -> password = ""
+            else -> Unit
         }
     }
 
@@ -100,9 +106,22 @@ fun AuthScreen(
                             onValueChange = {
                                 displayName = it
                                 validationMessage = null
+                                if (uiState != AuthUiState.Loading) viewModel.resetState()
                             },
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text("Name") },
+                            singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = phoneNumber,
+                            onValueChange = {
+                                phoneNumber = it
+                                validationMessage = null
+                                if (uiState != AuthUiState.Loading) viewModel.resetState()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Phone number (optional)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                             singleLine = true,
                         )
                     }
@@ -111,6 +130,7 @@ fun AuthScreen(
                         onValueChange = {
                             email = it
                             validationMessage = null
+                            if (uiState != AuthUiState.Loading) viewModel.resetState()
                         },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Email") },
@@ -122,6 +142,7 @@ fun AuthScreen(
                         onValueChange = {
                             password = it
                             validationMessage = null
+                            if (uiState != AuthUiState.Loading) viewModel.resetState()
                         },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Password") },
@@ -137,12 +158,28 @@ fun AuthScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    if (uiState is AuthUiState.Error) {
-                        Text(
-                            text = (uiState as AuthUiState.Error).message,
+                    when (val state = uiState) {
+                        is AuthUiState.Error -> Text(
+                            text = state.message,
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodyMedium,
                         )
+                        is AuthUiState.VerificationEmailSent -> Text(
+                            text = "We sent a verification link to ${state.email}. Verify your email before signing in.",
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        is AuthUiState.VerificationRequired -> Text(
+                            text = "This email is not verified. We sent another verification link to ${state.email}. Verify it, then sign in.",
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        is AuthUiState.PasswordResetSent -> Text(
+                            text = "If an account exists for ${state.email}, password reset instructions have been sent.",
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        else -> Unit
                     }
                     validationMessage?.let { message ->
                         Text(
@@ -154,17 +191,23 @@ fun AuthScreen(
 
                     Button(
                         onClick = {
-                            validationMessage = when {
-                                isRegister && displayName.isBlank() -> "Enter your name."
-                                email.isBlank() -> "Enter your email address."
-                                password.isBlank() -> "Enter your password."
-                                else -> null
-                            }
+                            validationMessage = validateAuthInput(
+                                isRegister = isRegister,
+                                displayName = displayName,
+                                email = email,
+                                password = password,
+                                phoneNumber = phoneNumber,
+                            )
                             if (validationMessage == null) {
                                 if (isRegister) {
-                                    viewModel.register(displayName, email, password)
+                                    viewModel.register(
+                                        displayName = displayName.trim(),
+                                        email = email.trim(),
+                                        password = password,
+                                        phoneNumber = phoneNumber.trim().takeIf(String::isNotEmpty),
+                                    )
                                 } else {
-                                    viewModel.signIn(email, password)
+                                    viewModel.signIn(email.trim(), password)
                                 }
                             }
                         },
@@ -184,14 +227,31 @@ fun AuthScreen(
                             Text(if (isRegister) "Create account" else "Sign in")
                         }
                     }
+
+                    if (!isRegister) {
+                        TextButton(
+                            onClick = {
+                                validationMessage = validateEmail(email)
+                                if (validationMessage == null) {
+                                    viewModel.sendPasswordReset(email.trim())
+                                }
+                            },
+                            enabled = uiState != AuthUiState.Loading && firebaseConfigured,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Forgot password?")
+                        }
+                    }
                 }
             }
 
             TextButton(
                 onClick = {
                     viewModel.resetState()
+                    validationMessage = null
                     onSwitchMode()
                 },
+                enabled = uiState != AuthUiState.Loading,
             ) {
                 Text(
                     if (isRegister) "Already have an account? Sign in"
@@ -199,5 +259,49 @@ fun AuthScreen(
                 )
             }
         }
+    }
+}
+
+private fun validateAuthInput(
+    isRegister: Boolean,
+    displayName: String,
+    email: String,
+    password: String,
+    phoneNumber: String,
+): String? {
+    if (isRegister && displayName.trim().length !in 2..80) {
+        return "Name must be between 2 and 80 characters."
+    }
+    validateEmail(email)?.let { return it }
+
+    if (isRegister) {
+        if (password.length < 8 || password.none { it.isLetter() } || password.none { it.isDigit() }) {
+            return "Use at least 8 characters, including a letter and a number."
+        }
+        val phone = phoneNumber.trim()
+        if (phone.isNotEmpty()) {
+            val digits = phone.count(Char::isDigit)
+            if (
+                phone.length > 25 ||
+                !phone.matches(Regex("""\+?[0-9][0-9\s().-]*""")) ||
+                digits !in 7..15
+            ) {
+                return "Enter a valid phone number or leave it blank."
+            }
+        }
+    } else if (password.isBlank()) {
+        return "Enter your password."
+    }
+    return null
+}
+
+private fun validateEmail(email: String): String? {
+    val normalizedEmail = email.trim()
+    return when {
+        normalizedEmail.isEmpty() -> "Enter your email address."
+        normalizedEmail.length > 254 ||
+            !Patterns.EMAIL_ADDRESS.matcher(normalizedEmail).matches() ->
+            "Enter a valid email address."
+        else -> null
     }
 }

@@ -11,7 +11,9 @@ interface AuthRepository {
         displayName: String,
         email: String,
         password: String,
-    ): SignedInUser
+        phoneNumber: String?,
+    )
 
+    suspend fun sendPasswordReset(email: String)
     fun signOut()
 }

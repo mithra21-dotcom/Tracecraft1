@@ -39,11 +39,17 @@ The application ID is `com.tracecraft.app`.
 ## Firebase setup
 
 Register `com.tracecraft.app` in your Firebase project, enable Email/Password
-authentication, and add Firestore, Storage, and Cloud Messaging. Download the
-app's `google-services.json` to `android/app/google-services.json`. Configure
-Firebase Security Rules to allow signed-in report reads, owner-only report
-writes and photo uploads, and users to manage only their own device-token
-documents. Add the file before running the app to verify connectivity; builds
-without it remain supported but Firebase operations are unavailable. The JSON
-file is git-ignored and must not be committed.
+authentication and its verification/reset email templates, and add Firestore,
+Storage, and Cloud Messaging. Download the app's `google-services.json` to
+`android/app/google-services.json`. Configure Firebase Security Rules to
+require verified users for report access and photo uploads, restrict report
+writes to their owner, allow registration to create only its own profile, and
+restrict device-token documents to their verified user. Registration sends a
+verification link before sign-in is allowed; the login screen can resend it
+and request password resets. The optional phone
+number is stored as user-provided profile data and is not phone-verified.
+Firebase Auth restores verified sessions on app launch; sign-out clears the
+local session. Add the config file before running the app to verify
+connectivity; builds without it remain supported but Firebase operations are
+unavailable. The JSON file is git-ignored and must not be committed.
 

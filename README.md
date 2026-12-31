@@ -59,12 +59,14 @@ Cloud Storage, and Firebase Cloud Messaging. To enable them:
 
 1. Create a Firebase project and register an Android app with application ID
    `com.tracecraft.app`.
-2. Enable **Email/Password** in Firebase Authentication.
+2. Enable **Email/Password** in Firebase Authentication and keep the email
+   verification and password-reset email templates enabled.
 3. Add the Firestore database and Storage bucket. Configure rules so signed-in
-   users can read reports, users can only create or modify their own reports,
-   and users can only manage their own `users/{uid}/devices/{deviceId}` token
-   documents. Limit report-photo access to authenticated users and writes to
-   the owning user's `reports/{uid}/...` path.
+   and email-verified users can read reports, users can only create or modify
+   their own reports, and each user can create/access only their own
+   `users/{uid}` profile and `users/{uid}/devices/{deviceId}` token documents.
+   Allow profile creation during registration before email verification;
+   require verification for report/photo access and device-token writes.
 4. Download the Android `google-services.json` and place it at
    `Source-Code/android/app/google-services.json`.
 5. Build and run the app on an Android device or emulator with network access.
@@ -74,7 +76,11 @@ The Google Services Gradle plugin is applied only when that configuration file
 exists. Therefore the project builds without Firebase configuration, but
 authentication, Firestore, Storage, and FCM cannot connect until a valid file
 is added and the corresponding Firebase services and rules are enabled. The
-configuration file is git-ignored; do not commit it. The app stores reports in
-the `reports` collection and device tokens under
+configuration file is git-ignored; do not commit it. Registration sends an
+email verification link before sign-in is allowed, and the login screen can
+request password resets. The optional, unverified contact number is stored in
+the user's `users/{uid}` profile. Firebase Authentication restores verified
+sessions across app launches; signing out clears the local session. The app
+stores reports in `reports` and device tokens under
 `users/{uid}/devices/{deviceId}`. FCM sending should be performed by a trusted
 server, not by embedding server credentials in the Android app.
