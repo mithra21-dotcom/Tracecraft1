@@ -11,8 +11,8 @@ onboarding pages; onboarding completion is saved locally.
 
 The authenticated experience includes email/password login and registration,
 a dashboard, reports, title search, notification setup, and profile/sign-out.
-Reports and device tokens use Firestore, report photos optionally use Firebase
-Storage, and FCM handles device tokens and foreground alerts.
+Reports, profiles, and device tokens use Firestore; profile and report photos
+use Firebase Storage; FCM handles device tokens and foreground alerts.
 
 ## Requirements
 
@@ -49,9 +49,14 @@ verification link before sign-in is allowed; the login screen can resend it
 and request password resets. The optional phone
 number is stored as user-provided profile data and is not phone-verified.
 The profile picture is stored at `profiles/{uid}/avatar`, with verified-user
-reads and owner-only uploads. Profile statistics count the user's reports in each supported
-category. The dashboard supports search, lost/found items, missing/found pets,
-and recent community reports.
+reads and owner-only uploads. Lost/found item reports require an item name and
+category, description, date, approximate location, and photograph. Missing-pet
+reports capture pet name, animal type, breed, colour, description, photograph,
+and last-seen location. Found-item reports also include optional additional
+information. Report photos are stored at `reports/{uid}/{reportId}`. Profile
+statistics count the user's reports in each supported category. The dashboard
+supports search, lost/found items, missing/found pets, and recent community
+reports.
 Firebase Auth restores verified sessions on app launch; sign-out clears the
 local session. Add the config file before running the app to verify
 connectivity; builds without it remain supported but Firebase operations are

@@ -38,7 +38,7 @@ Source-Code/android/
         feature/notifications/    # FCM device registration and notifications
         feature/onboarding/       # Intro pages and completion persistence
         feature/profile/          # Account details and sign-out
-        feature/reports/          # Firestore reports and optional Storage photos
+        feature/reports/          # Category-specific Firestore reports and photos
         feature/search/           # Report search
         feature/splash/           # Animated launch experience
         ui/theme/                 # Compose theme
@@ -68,7 +68,7 @@ Cloud Storage, and Firebase Cloud Messaging. To enable them:
    Allow profile creation during registration before email verification;
    require verification for report access and device-token writes. Allow
    verified users to read profile pictures and only the owner to upload to
-   `profiles/{uid}/avatar`.
+   `profiles/{uid}/avatar` or `reports/{uid}/{reportId}`.
 4. Download the Android `google-services.json` and place it at
    `Source-Code/android/app/google-services.json`.
 5. Build and run the app on an Android device or emulator with network access.
@@ -88,3 +88,6 @@ stores reports in `reports` and device tokens under
 to filters for lost items, found items, missing pets, and found pets. Profile
 statistics use Firestore aggregate counts. FCM sending should be performed by
 a trusted server, not by embedding server credentials in the Android app.
+Report forms capture item name/category, description, date and approximate
+location, or pet details and last-seen/found location; every report includes a
+photograph stored in Firebase Storage.

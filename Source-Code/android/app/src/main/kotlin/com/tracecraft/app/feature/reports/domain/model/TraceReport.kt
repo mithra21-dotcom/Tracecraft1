@@ -15,4 +15,11 @@ data class TraceReport(
     val description: String,
     val imageUrl: String?,
     val createdAtMillis: Long?,
+    val itemCategory: String? = null,
+    val reportDateMillis: Long? = null,
+    val location: String? = null,
+    val additionalInformation: String? = null,
+    val animalType: String? = null,
+    val breed: String? = null,
+    val color: String? = null,
 )

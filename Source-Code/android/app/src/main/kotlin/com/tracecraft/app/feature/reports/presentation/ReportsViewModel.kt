@@ -1,10 +1,9 @@
 package com.tracecraft.app.feature.reports.presentation
 
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.FirebaseException
-import com.tracecraft.app.feature.reports.domain.model.ReportCategory
+import com.tracecraft.app.feature.reports.domain.model.ReportSubmission
 import com.tracecraft.app.feature.reports.domain.repository.ReportRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,18 +30,13 @@ class ReportsViewModel(
         }
     }
 
-    fun createReport(
-        category: ReportCategory,
-        title: String,
-        description: String,
-        imageUri: Uri?,
-    ) {
+    fun createReport(submission: ReportSubmission) {
         if (_uiState.value.isSubmitting) return
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, submissionMessage = null) }
             try {
-                reportRepository.createReport(category, title, description, imageUri)
+                reportRepository.createReport(submission)
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
@@ -53,11 +47,24 @@ class ReportsViewModel(
                 throw error
             } catch (error: FirebaseException) {
                 _uiState.update {
-                    it.copy(isSubmitting = false, submissionMessage = error.localizedMessage)
+                    it.copy(
+                        isSubmitting = false,
+                        submissionMessage = error.localizedMessage ?: "Unable to publish this report.",
+                    )
+                }
+            } catch (error: IllegalArgumentException) {
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        submissionMessage = error.message ?: "Check the report details.",
+                    )
                 }
             } catch (error: IllegalStateException) {
                 _uiState.update {
-                    it.copy(isSubmitting = false, submissionMessage = error.localizedMessage)
+                    it.copy(
+                        isSubmitting = false,
+                        submissionMessage = error.localizedMessage ?: "Unable to publish this report.",
+                    )
                 }
             }
         }

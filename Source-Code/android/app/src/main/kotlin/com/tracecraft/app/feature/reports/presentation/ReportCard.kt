@@ -4,12 +4,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.tracecraft.app.core.ui.components.TracecraftCard
 import com.tracecraft.app.feature.reports.domain.model.TraceReport
 
@@ -20,6 +23,16 @@ fun ReportCard(report: TraceReport) {
             modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            report.imageUrl?.let { imageUrl ->
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = "Report photograph",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(190.dp),
+                    contentScale = ContentScale.Crop,
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = report.category.label,
@@ -44,6 +57,28 @@ fun ReportCard(report: TraceReport) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
+            report.itemCategory?.let { value ->
+                ReportDetail(label = "Item category", value = value)
+            }
+            report.animalType?.let { value -> ReportDetail(label = "Animal", value = value) }
+            report.breed?.let { value -> ReportDetail(label = "Breed", value = value) }
+            report.color?.let { value -> ReportDetail(label = "Colour", value = value) }
+            report.reportDateMillis?.let { date ->
+                ReportDetail(label = "Date", value = formatReportDate(date))
+            }
+            report.location?.let { value -> ReportDetail(label = "Location", value = value) }
+            report.additionalInformation?.let { value ->
+                ReportDetail(label = "Additional information", value = value)
+            }
         }
     }
+}
+
+@Composable
+private fun ReportDetail(label: String, value: String) {
+    Text(
+        text = "$label: $value",
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
+    )
 }
