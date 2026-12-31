@@ -106,7 +106,7 @@ class ReportsViewModel(
                         isSubmitting = false,
                         isCompressingPhoto = false,
                         photoUploadProgress = null,
-                        submissionMessage = "Report published.",
+                        submissionMessage = "Report submitted and awaiting administrator approval.",
                     )
                 }
             } catch (error: CancellationException) {

@@ -24,6 +24,7 @@ class ProfileViewModel(
     fun refresh() {
         loadProfile()
         loadStatistics()
+        loadAdminAccess()
     }
 
     fun updateProfile(displayName: String, phoneNumber: String?, photoUri: Uri?) {
@@ -124,6 +125,38 @@ class ProfileViewModel(
                         isLoadingStatistics = false,
                         statisticsError = error.localizedMessage
                             ?: "Unable to load report statistics.",
+                    )
+                }
+            }
+        }
+    }
+
+    private fun loadAdminAccess() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingAdminAccess = true, adminAccessError = null) }
+            try {
+                val isAdmin = profileRepository.isCurrentUserAdmin()
+                _uiState.update {
+                    it.copy(isAdmin = isAdmin, isLoadingAdminAccess = false)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: FirebaseException) {
+                _uiState.update {
+                    it.copy(
+                        isAdmin = false,
+                        isLoadingAdminAccess = false,
+                        adminAccessError = error.localizedMessage
+                            ?: "Unable to verify administrator access.",
+                    )
+                }
+            } catch (error: IllegalStateException) {
+                _uiState.update {
+                    it.copy(
+                        isAdmin = false,
+                        isLoadingAdminAccess = false,
+                        adminAccessError = error.localizedMessage
+                            ?: "Unable to verify administrator access.",
                     )
                 }
             }

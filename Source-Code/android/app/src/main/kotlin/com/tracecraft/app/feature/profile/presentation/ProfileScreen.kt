@@ -48,6 +48,7 @@ fun ProfileScreen(
     onOpenMyReports: () -> Unit,
     onOpenMessages: () -> Unit,
     onOpenContactRequests: () -> Unit,
+    onOpenAdminDashboard: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val profile = uiState.profile
@@ -161,6 +162,17 @@ fun ProfileScreen(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text("Contact requests")
+        }
+        if (uiState.isAdmin) {
+            OutlinedButton(
+                onClick = onOpenAdminDashboard,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Administrator dashboard")
+            }
+        }
+        uiState.adminAccessError?.let { message ->
+            Text(message, color = MaterialTheme.colorScheme.error)
         }
 
         OutlinedButton(

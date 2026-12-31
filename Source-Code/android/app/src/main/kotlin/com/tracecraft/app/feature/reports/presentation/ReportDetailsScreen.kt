@@ -16,6 +16,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,6 +49,9 @@ fun ReportDetailsScreen(
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     var statusForReview by remember { mutableStateOf<ReportStatus?>(null) }
     var statusReason by remember { mutableStateOf("") }
+    var showContentReportDialog by remember { mutableStateOf(false) }
+    var contentReportReason by remember { mutableStateOf("SPAM") }
+    var contentReportDetails by remember { mutableStateOf("") }
     val report = uiState.report
 
     LaunchedEffect(reportId) { viewModel.load(reportId) }
@@ -99,7 +103,7 @@ fun ReportDetailsScreen(
                 }
 
                 val isOwner = report.ownerId == currentUserId
-                val statuses = if (uiState.isModerator) {
+                val statuses = if (uiState.isAdmin) {
                     ReportStatus.entries
                 } else if (isOwner && report.status in listOf(
                         ReportStatus.ACTIVE,
@@ -127,7 +131,7 @@ fun ReportDetailsScreen(
                                 onClick = {
                                     if (report.status != status) {
                                         if (
-                                            uiState.isModerator &&
+                                            uiState.isAdmin &&
                                             status in listOf(
                                                 ReportStatus.UNDER_REVIEW,
                                                 ReportStatus.CLOSED,
@@ -172,6 +176,15 @@ fun ReportDetailsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text("Request contact")
+                    }
+                    if (report.status in listOf(ReportStatus.ACTIVE, ReportStatus.RESOLVED)) {
+                        TextButton(
+                            onClick = { showContentReportDialog = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !uiState.isWorking,
+                        ) {
+                            Text("Report this content", color = MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
                 SectionHeading(
@@ -268,6 +281,69 @@ fun ReportDetailsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirmation = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
+    if (showContentReportDialog && report != null) {
+        AlertDialog(
+            onDismissRequest = {
+                showContentReportDialog = false
+                contentReportDetails = ""
+            },
+            title = { Text("Report content") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Choose the closest reason.")
+                    listOf(
+                        "SPAM" to "Spam or duplicate",
+                        "FRAUD" to "Fraud or misleading",
+                        "INAPPROPRIATE" to "Inappropriate content",
+                        "OTHER" to "Other concern",
+                    ).forEach { (code, label) ->
+                        androidx.compose.foundation.layout.Row(
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = contentReportReason == code,
+                                onClick = { contentReportReason = code },
+                            )
+                            Text(label)
+                        }
+                    }
+                    OutlinedTextField(
+                        value = contentReportDetails,
+                        onValueChange = { contentReportDetails = it.take(500) },
+                        label = { Text("Details (optional)") },
+                        minLines = 2,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.submitContentReport(
+                            report.id,
+                            contentReportReason,
+                            contentReportDetails,
+                        )
+                        showContentReportDialog = false
+                        contentReportDetails = ""
+                    },
+                    enabled = !uiState.isWorking,
+                ) {
+                    Text("Submit report")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showContentReportDialog = false
+                        contentReportDetails = ""
+                    },
+                ) {
                     Text("Cancel")
                 }
             },

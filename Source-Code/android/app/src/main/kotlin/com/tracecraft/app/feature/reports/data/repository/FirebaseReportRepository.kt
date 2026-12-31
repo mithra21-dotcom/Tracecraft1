@@ -57,6 +57,7 @@ class FirebaseReportRepository(
 
     override fun observeReports(): Flow<List<TraceReport>> =
         observe(firebaseServices.requireFirestore().collection(REPORTS_COLLECTION)
+            .whereIn(FIELD_STATUS, PUBLIC_REPORT_STATUSES)
             .orderBy(FIELD_CREATED_AT, Query.Direction.DESCENDING)
             .limit(MAX_REPORTS))
 
@@ -98,6 +99,24 @@ class FirebaseReportRepository(
             .await()
     }
 
+    override suspend fun submitContentReport(
+        reportId: String,
+        reasonCode: String,
+        details: String,
+    ) {
+        requireVerifiedUserId()
+        firebaseServices.requireFunctions()
+            .getHttpsCallable(SUBMIT_CONTENT_REPORT_FUNCTION)
+            .call(
+                mapOf(
+                    "reportId" to reportId,
+                    "reasonCode" to reasonCode,
+                    "details" to details.trim(),
+                ),
+            )
+            .await()
+    }
+
     override fun observeStatusHistory(reportId: String): Flow<List<ReportStatusHistoryEntry>> =
         observeStatusHistoryQuery(
             firebaseServices.requireFirestore()
@@ -107,12 +126,12 @@ class FirebaseReportRepository(
                 .orderBy(FIELD_CHANGED_AT, Query.Direction.ASCENDING),
         )
 
-    override suspend fun isCurrentUserModerator(): Boolean {
+    override suspend fun isCurrentUserAdmin(): Boolean {
         val user = firebaseServices.requireAuth().currentUser
             ?.takeIf { it.isEmailVerified }
             ?: return false
         val token = user.getIdToken(true).await()
-        return token.claims[MODERATOR_CLAIM] == true
+        return token.claims[ADMIN_CLAIM] == true
     }
 
     override suspend fun updateReportDetails(
@@ -156,7 +175,10 @@ class FirebaseReportRepository(
         pageToken: String?,
     ): ReportSearchPage {
         val collection = firebaseServices.requireFirestore().collection(REPORTS_COLLECTION)
-        var firestoreQuery: Query = collection
+        var firestoreQuery: Query = collection.whereIn(
+            FIELD_STATUS,
+            PUBLIC_REPORT_STATUSES,
+        )
         filters.reportType?.let { type ->
             firestoreQuery = firestoreQuery.whereEqualTo(FIELD_CATEGORY, type.name)
         }
@@ -249,7 +271,7 @@ class FirebaseReportRepository(
                 FIELD_DESCRIPTION to submission.description.trim(),
                 FIELD_IMAGE_URL to imageUrl,
                 FIELD_CREATED_AT to FieldValue.serverTimestamp(),
-                FIELD_STATUS to ReportStatus.ACTIVE.name,
+                FIELD_STATUS to ReportStatus.UNDER_REVIEW.name,
                 FIELD_ITEM_CATEGORY to submission.itemCategory?.trim()?.takeIf(String::isNotEmpty),
                 FIELD_REPORT_DATE_MILLIS to submission.reportDateMillis,
                 FIELD_LOCATION to submission.location?.trim()?.takeIf(String::isNotEmpty),
@@ -583,7 +605,8 @@ class FirebaseReportRepository(
         const val FIELD_REASON = "reason"
         const val STATUS_HISTORY_COLLECTION = "statusHistory"
         const val UPDATE_REPORT_STATUS_FUNCTION = "updateReportStatus"
-        const val MODERATOR_CLAIM = "moderator"
+        const val SUBMIT_CONTENT_REPORT_FUNCTION = "submitContentReport"
+        const val ADMIN_CLAIM = "admin"
         const val FIELD_ITEM_CATEGORY = "itemCategory"
         const val FIELD_REPORT_DATE_MILLIS = "reportDateMillis"
         const val FIELD_LOCATION = "location"
@@ -599,6 +622,10 @@ class FirebaseReportRepository(
         const val JPEG_QUALITY = 82
         const val MAX_PHOTO_SIZE_BYTES = 8 * 1024 * 1024L
         const val SEARCH_PAGE_SIZE = 20
+        val PUBLIC_REPORT_STATUSES = listOf(
+            ReportStatus.ACTIVE.name,
+            ReportStatus.RESOLVED.name,
+        )
         val LOCALITY_WHITESPACE_REGEX = Regex("\\s+")
         const val TAG = "TracecraftReportPhoto"
     }

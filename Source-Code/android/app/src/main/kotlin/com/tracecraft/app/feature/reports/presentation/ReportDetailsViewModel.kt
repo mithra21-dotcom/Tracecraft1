@@ -28,11 +28,11 @@ class ReportDetailsViewModel(
             _uiState.update { it.copy(isLoading = true, error = null) }
             try {
                 val report = reportRepository.getReport(reportId)
-                val isModerator = reportRepository.isCurrentUserModerator()
+                val isAdmin = reportRepository.isCurrentUserAdmin()
                 _uiState.update {
                     it.copy(
                         report = report,
-                        isModerator = isModerator,
+                        isAdmin = isAdmin,
                         isLoading = false,
                         isLoadingHistory = true,
                         error = null,
@@ -84,6 +84,12 @@ class ReportDetailsViewModel(
     fun updateStatus(reportId: String, status: ReportStatus, reason: String? = null) {
         performAction("Report status updated.") {
             reportRepository.updateReportStatus(reportId, status, reason)
+        }
+    }
+
+    fun submitContentReport(reportId: String, reasonCode: String, details: String) {
+        performAction("Thank you. Your content report was submitted for review.") {
+            reportRepository.submitContentReport(reportId, reasonCode, details)
         }
     }
 

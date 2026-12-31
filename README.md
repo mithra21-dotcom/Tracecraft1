@@ -34,6 +34,7 @@ Source-Code/android/
         core/navigation/          # Navigation graph and destinations
         core/ui/components/       # Shared Material 3 components
         feature/auth/             # Email/password sign-in and registration
+        feature/admin/            # Admin dashboard, review queue, and account controls
         feature/dashboard/        # Search, report categories, and recent reports
         feature/notifications/    # FCM device registration and notifications
         feature/onboarding/       # Intro pages and completion persistence
@@ -66,18 +67,18 @@ Cloud Storage, and Firebase Cloud Messaging. To enable them:
    to enforce verified report access, owner-only report changes, and
    participant-only conversation/message access. Profile creation is allowed
    before email verification so registration can save its profile; report,
-   device-token, and messaging access requires a verified account. Storage
-   restricts report photos to owner-only JPEG uploads up to 8 MB and allows
-   owners to delete their report photos.
+   device-token, and messaging access requires a verified, active account.
+   Profile pictures are readable only by their owner; report photos are
+   readable by verified users and writable/deletable only by their owner.
+   Report-photo uploads are JPEG-only and limited to 8 MB.
 4. Install Node.js 22 and the Firebase CLI. From `Source-Code`, deploy the
    Firestore rules/indexes, Storage rules, and Cloud Functions with
    `firebase deploy --only firestore,storage,functions:tracecraft`. Cloud
    Functions deployment requires a billing-enabled Firebase project.
-5. To authorize a moderator, set the Firebase Auth custom claim
-   `moderator: true` from a trusted Admin SDK environment and create
-   `moderators/{uid}` with `{ "active": true }` for moderator push alerts.
-   Never let the Android client assign moderator claims or write moderation
-   records.
+5. To authorize an administrator, set the Firebase Auth custom claim
+   `admin: true` and create `admins/{uid}` with `{ "active": true }` from a
+   trusted Admin SDK environment. The backend checks both values and the
+   current Auth account state; clients cannot grant roles or write audit data.
 6. Download the Android `google-services.json` and place it at
    `Source-Code/android/app/google-services.json`.
 7. Build and run the app on an Android device or emulator with network access.
@@ -107,19 +108,25 @@ compressed to JPEG before upload, and stored under the signed-in owner's
 Firebase Storage path with upload progress and error feedback.
 Report detail pages show the report ID, photo, description, incident and post
 dates, approximate locality, landmark, and status. Statuses are `ACTIVE`,
-`UNDER_REVIEW`, `RESOLVED`, and `CLOSED`. Owners can move their own active or
-resolved reports between `ACTIVE` and `RESOLVED`; moderators with the custom
-claim can apply any status through the authenticated callable function, with a
-reason required when moving into `UNDER_REVIEW` or `CLOSED`. Every transition is written to
-`reports/{reportId}/statusHistory`; moderator actions also create
-`moderationRecords`. Owners can edit report details, reopen or resolve a
+`UNDER_REVIEW`, `RESOLVED`, and `CLOSED`. New submissions stay private in
+`UNDER_REVIEW` until an administrator approves them; rejection closes the
+report. Owners can move approved reports between `ACTIVE` and `RESOLVED`;
+administrators can review and change report statuses through authenticated
+callable functions. Every transition is written to
+`reports/{reportId}/statusHistory`; admin actions create `moderationRecords`.
+The admin dashboard includes user account controls, report statistics, a
+moderation queue, approvals/rejections, and audit history. Users can flag
+published content; five flags per user per ten minutes are rate-limited, and
+three distinct reporters automatically move a published report into review.
+Owners can edit report details, reopen or resolve a
 report, and delete the report and photo. The My Reports view filters all,
 lost-item, found-item, missing-pet, found-pet, and resolved reports. Private
 conversations are scoped to a report and its owner; message reads, sends, and
 read receipts are limited to the two participants by Firestore Rules.
 Collections are created on first write: `users`, `reports`, `conversations`,
 `conversations/{id}/messages`, `notifications`, `contactRequests`,
-`moderationRecords`, and the server-managed `moderators` directory. Deploy the
+`contentReports`, `contentReportRateLimits`, `moderationQueue`,
+`moderationRecords`, and the server-managed `admins` directory. Deploy the
 rules, `firestore.indexes.json`, and Functions before testing these flows.
 Approximate location uses coarse device permission and reverse-geocodes to a
 locality; users can enter or edit that locality manually. Coordinates are not
@@ -130,3 +137,12 @@ the suggested index in Firebase Console when that query is first used.
 The checked-in indexes cover the report search filter combinations, owner
 report lists, conversation and notification feeds, contact request lists, and
 read-receipt queries.
+
+The Firestore and Storage rules can be tested locally with the Firebase
+Emulators and JDK 25+ from `Source-Code/functions`:
+
+```powershell
+cd Source-Code\functions
+npm install
+npm run test:rules
+```

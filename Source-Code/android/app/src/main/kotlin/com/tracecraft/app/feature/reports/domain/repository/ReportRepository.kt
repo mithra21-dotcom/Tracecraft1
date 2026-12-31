@@ -16,9 +16,11 @@ interface ReportRepository {
 
     suspend fun updateReportStatus(reportId: String, status: ReportStatus, reason: String? = null)
 
+    suspend fun submitContentReport(reportId: String, reasonCode: String, details: String)
+
     fun observeStatusHistory(reportId: String): Flow<List<ReportStatusHistoryEntry>>
 
-    suspend fun isCurrentUserModerator(): Boolean
+    suspend fun isCurrentUserAdmin(): Boolean
 
     suspend fun updateReportDetails(
         reportId: String,

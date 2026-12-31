@@ -21,6 +21,7 @@ object AppDestination {
     const val CONVERSATION_ID_ARGUMENT = "conversationId"
     const val CONTACT_REQUESTS = "contact-requests"
     const val CONTACT_REQUESTS_WITH_REPORT = "contact-requests?reportId={reportId}"
+    const val ADMIN_DASHBOARD = "admin-dashboard"
 
     fun searchByCategory(category: String): String = "$SEARCH?category=$category"
     fun reportDetails(reportId: String): String = "report-details/$reportId"

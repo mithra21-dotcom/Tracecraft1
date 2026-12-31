@@ -6,7 +6,7 @@ import com.tracecraft.app.feature.reports.domain.model.ReportStatusHistoryEntry
 data class ReportDetailsUiState(
     val report: TraceReport? = null,
     val statusHistory: List<ReportStatusHistoryEntry> = emptyList(),
-    val isModerator: Boolean = false,
+    val isAdmin: Boolean = false,
     val isLoading: Boolean = true,
     val isLoadingHistory: Boolean = true,
     val isWorking: Boolean = false,

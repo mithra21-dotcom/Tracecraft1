@@ -8,6 +8,8 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.navArgument
 import androidx.navigation.compose.composable
 import com.tracecraft.app.core.di.AppContainer
+import com.tracecraft.app.feature.admin.presentation.AdminScreen
+import com.tracecraft.app.feature.admin.presentation.AdminViewModel
 import com.tracecraft.app.feature.dashboard.presentation.DashboardScreen
 import com.tracecraft.app.feature.dashboard.presentation.DashboardViewModel
 import com.tracecraft.app.feature.notifications.presentation.NotificationsScreen
@@ -231,6 +233,23 @@ fun NavGraphBuilder.tracecraftNavigation(
                 onOpenMyReports = { onNavigate(AppDestination.MY_REPORTS) },
                 onOpenMessages = { onNavigate(AppDestination.MESSAGES) },
                 onOpenContactRequests = { onNavigate(AppDestination.CONTACT_REQUESTS) },
+                onOpenAdminDashboard = { onNavigate(AppDestination.ADMIN_DASHBOARD) },
+            )
+        }
+    }
+    composable(AppDestination.ADMIN_DASHBOARD) {
+        val user = appContainer.authRepository.currentUser
+        if (user == null) {
+            RedirectToLogin(onSignOut)
+        } else {
+            val viewModel: AdminViewModel =
+                viewModel(factory = appContainer.adminViewModelFactory)
+            AdminScreen(
+                viewModel = viewModel,
+                onBack = onBack,
+                onOpenReport = { reportId ->
+                    onNavigate(AppDestination.reportDetails(reportId))
+                },
             )
         }
     }

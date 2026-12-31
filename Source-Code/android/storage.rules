@@ -11,21 +11,25 @@ service firebase.storage {
     }
 
     match /profiles/{userId}/avatar {
-      allow read: if verifiedUser();
+      allow read: if verifiedUser() && request.auth.uid == userId;
       allow create, update: if verifiedUser()
         && request.auth.uid == userId
         && request.resource.size <= 8 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
       allow delete: if verifiedUser() && request.auth.uid == userId;
     }
 
-    match /reports/{userId}/{reportId}.jpg {
-      allow read: if verifiedUser();
+    match /reports/{userId}/{fileName} {
+      allow read: if verifiedUser()
+        && fileName.matches('^[A-Za-z0-9_-]+\\.jpg$');
       allow create, update: if verifiedUser()
         && request.auth.uid == userId
+        && fileName.matches('^[A-Za-z0-9_-]+\\.jpg$')
         && request.resource.size <= 8 * 1024 * 1024
         && request.resource.contentType == 'image/jpeg';
-      allow delete: if verifiedUser() && request.auth.uid == userId;
+      allow delete: if verifiedUser()
+        && request.auth.uid == userId
+        && fileName.matches('^[A-Za-z0-9_-]+\\.jpg$');
     }
   }
 }

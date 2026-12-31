@@ -20,6 +20,11 @@ import kotlinx.coroutines.tasks.await
 class FirebaseProfileRepository(
     private val firebaseServices: FirebaseServices,
 ) : ProfileRepository {
+    override suspend fun isCurrentUserAdmin(): Boolean {
+        val user = requireCurrentUser()
+        return user.getIdToken(true).await().claims[ADMIN_CLAIM] == true
+    }
+
     override suspend fun loadProfile(): UserProfile {
         val user = requireCurrentUser()
         val snapshot = firebaseServices.requireFirestore()
@@ -139,6 +144,7 @@ class FirebaseProfileRepository(
         const val FIELD_PHONE_NUMBER = "phoneNumber"
         const val FIELD_PHOTO_URL = "photoUrl"
         const val FIELD_UPDATED_AT = "updatedAt"
+        const val ADMIN_CLAIM = "admin"
         const val MIN_NAME_LENGTH = 2
         const val MAX_NAME_LENGTH = 80
     }

@@ -6,8 +6,17 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function userProfilePath(userId) {
+      return /databases/$(database)/documents/users/$(userId);
+    }
+
     function verifiedUser() {
-      return signedIn() && request.auth.token.email_verified == true;
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && (
+          !exists(userProfilePath(request.auth.uid))
+          || get(userProfilePath(request.auth.uid)).data.get('disabled', false) != true
+        );
     }
 
     function reportPath(reportId) {
@@ -16,6 +25,30 @@ service cloud.firestore {
 
     function conversationPath(conversationId) {
       return /databases/$(database)/documents/conversations/$(conversationId);
+    }
+
+    function adminPath(userId) {
+      return /databases/$(database)/documents/admins/$(userId);
+    }
+
+    function isAdmin() {
+      return verifiedUser()
+        && request.auth.token.admin == true
+        && exists(adminPath(request.auth.uid))
+        && get(adminPath(request.auth.uid)).data.active == true;
+    }
+
+    function isPublicReport(data) {
+      return data.get('status', 'ACTIVE') in ['ACTIVE', 'RESOLVED'];
+    }
+
+    function canReadReport(data) {
+      return verifiedUser()
+        && (
+          isAdmin()
+          || data.ownerId == request.auth.uid
+          || isPublicReport(data)
+        );
     }
 
     function isConversationParticipant(conversationId) {
@@ -53,7 +86,7 @@ service cloud.firestore {
     }
 
     match /reports/{reportId} {
-      allow read: if verifiedUser();
+      allow read: if canReadReport(resource.data);
       allow create: if verifiedUser()
         && request.resource.data.keys().hasOnly([
           'ownerId', 'category', 'title', 'titleLowercase', 'description',
@@ -75,7 +108,7 @@ service cloud.firestore {
         && request.resource.data.category in [
           'LOST_ITEM', 'FOUND_ITEM', 'MISSING_PET', 'FOUND_PET'
         ]
-        && request.resource.data.status == 'ACTIVE'
+        && request.resource.data.status == 'UNDER_REVIEW'
         && request.resource.data.createdAt == request.time;
       allow update: if verifiedUser()
         && resource.data.ownerId == request.auth.uid
@@ -87,11 +120,9 @@ service cloud.firestore {
       allow delete: if verifiedUser() && resource.data.ownerId == request.auth.uid;
 
       match /statusHistory/{historyId} {
-        allow read: if verifiedUser()
-          && (
-            request.auth.uid == get(reportPath(reportId)).data.ownerId
-            || request.auth.token.moderator == true
-          );
+        allow read: if verifiedUser() && (
+          request.auth.uid == get(reportPath(reportId)).data.ownerId || isAdmin()
+        );
         allow write: if false;
       }
     }
@@ -122,6 +153,7 @@ service cloud.firestore {
           in request.resource.data.participants
         && get(reportPath(request.resource.data.reportId)).data.ownerId
           != request.auth.uid
+        && isPublicReport(get(reportPath(request.resource.data.reportId)).data)
         && request.resource.data.reportTitle
           == get(reportPath(request.resource.data.reportId)).data.title
         && request.resource.data.lastMessage == ''
@@ -200,7 +232,7 @@ service cloud.firestore {
         && exists(reportPath(request.resource.data.reportId))
         && request.resource.data.recipientId
           == get(reportPath(request.resource.data.reportId)).data.ownerId
-        && get(reportPath(request.resource.data.reportId)).data.status != 'CLOSED'
+        && isPublicReport(get(reportPath(request.resource.data.reportId)).data)
         && request.resource.data.reportTitle
           == get(reportPath(request.resource.data.reportId)).data.title
         && request.resource.data.status == 'PENDING'
@@ -218,8 +250,26 @@ service cloud.firestore {
     }
 
     match /moderationRecords/{recordId} {
-      allow read: if verifiedUser() && request.auth.token.moderator == true;
+      allow read: if isAdmin();
       allow write: if false;
+    }
+
+    match /moderationQueue/{queueId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /contentReports/{contentReportId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /admins/{adminId} {
+      allow read, write: if false;
+    }
+
+    match /contentReportRateLimits/{userId} {
+      allow read, write: if false;
     }
 
     match /moderators/{moderatorId} {

@@ -3,6 +3,9 @@ package com.tracecraft.app.core.di
 import android.content.Context
 import androidx.lifecycle.ViewModelProvider
 import com.tracecraft.app.core.firebase.FirebaseServices
+import com.tracecraft.app.feature.admin.data.repository.FirebaseAdminRepository
+import com.tracecraft.app.feature.admin.domain.repository.AdminRepository
+import com.tracecraft.app.feature.admin.presentation.AdminViewModelFactory
 import com.tracecraft.app.feature.auth.data.repository.FirebaseAuthRepository
 import com.tracecraft.app.feature.auth.domain.repository.AuthRepository
 import com.tracecraft.app.feature.auth.presentation.AuthViewModelFactory
@@ -44,6 +47,7 @@ class AppContainer(context: Context) {
     val messagingRepository: MessagingRepository = FirebaseMessagingRepository(firebaseServices)
     val contactRequestRepository: ContactRequestRepository =
         FirebaseContactRequestRepository(firebaseServices)
+    val adminRepository: AdminRepository = FirebaseAdminRepository(firebaseServices)
 
     val onboardingRepository: OnboardingRepository =
         SharedPreferencesOnboardingRepository(context)
@@ -67,6 +71,8 @@ class AppContainer(context: Context) {
         ConversationsViewModelFactory(messagingRepository)
     val contactRequestsViewModelFactory: ViewModelProvider.Factory =
         ContactRequestsViewModelFactory(contactRequestRepository)
+    val adminViewModelFactory: ViewModelProvider.Factory =
+        AdminViewModelFactory(adminRepository)
 
     fun messageThreadViewModelFactory(conversationId: String): ViewModelProvider.Factory =
         MessageThreadViewModelFactory(messagingRepository, conversationId)
