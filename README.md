@@ -29,8 +29,13 @@ The debug APK is written to
 Source-Code/android/
   app/
     src/main/
-      kotlin/com/tracecraft/app/  # Kotlin and Compose UI
-      res/                        # Android resources and app theme
+      kotlin/com/tracecraft/app/
+        core/di/                  # App container and dependency wiring
+        core/navigation/          # Navigation graph and destinations
+        feature/home/             # Data, domain, and MVVM presentation layers
+        feature/settings/         # Settings destination
+        ui/theme/                 # Compose theme
+      res/                        # Android resources
   gradle/wrapper/                 # Pinned Gradle wrapper configuration
   app/build.gradle.kts            # Android SDK, app ID, and Compose dependencies
   build.gradle.kts                # Android and Kotlin plugin versions

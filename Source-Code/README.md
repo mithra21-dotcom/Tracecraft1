@@ -1,8 +1,10 @@
 # Tracecraft Android
 
 The native Tracecraft application is in `android/`. It uses Kotlin, Jetpack
-Compose, and Material 3. The Dart/Flutter source files in this folder are
-retained but are not used to build the native Android application.
+Compose, and Material 3, with feature-based MVVM, repository interfaces, a
+manual app-container dependency injection setup, and Navigation Compose. The
+Dart/Flutter source files in this folder are retained but are not used to
+build the native Android application.
 
 ## Requirements
 
