@@ -34,7 +34,7 @@ Source-Code/android/
         core/navigation/          # Navigation graph and destinations
         core/ui/components/       # Shared Material 3 components
         feature/auth/             # Email/password sign-in and registration
-        feature/dashboard/        # Authenticated dashboard
+        feature/dashboard/        # Search, report categories, and recent reports
         feature/notifications/    # FCM device registration and notifications
         feature/onboarding/       # Intro pages and completion persistence
         feature/profile/          # Account details and sign-out
@@ -66,7 +66,9 @@ Cloud Storage, and Firebase Cloud Messaging. To enable them:
    their own reports, and each user can create/access only their own
    `users/{uid}` profile and `users/{uid}/devices/{deviceId}` token documents.
    Allow profile creation during registration before email verification;
-   require verification for report/photo access and device-token writes.
+   require verification for report access and device-token writes. Allow
+   verified users to read profile pictures and only the owner to upload to
+   `profiles/{uid}/avatar`.
 4. Download the Android `google-services.json` and place it at
    `Source-Code/android/app/google-services.json`.
 5. Build and run the app on an Android device or emulator with network access.
@@ -82,5 +84,7 @@ request password resets. The optional, unverified contact number is stored in
 the user's `users/{uid}` profile. Firebase Authentication restores verified
 sessions across app launches; signing out clears the local session. The app
 stores reports in `reports` and device tokens under
-`users/{uid}/devices/{deviceId}`. FCM sending should be performed by a trusted
-server, not by embedding server credentials in the Android app.
+`users/{uid}/devices/{deviceId}`. The dashboard lists recent reports and links
+to filters for lost items, found items, missing pets, and found pets. Profile
+statistics use Firestore aggregate counts. FCM sending should be performed by
+a trusted server, not by embedding server credentials in the Android app.

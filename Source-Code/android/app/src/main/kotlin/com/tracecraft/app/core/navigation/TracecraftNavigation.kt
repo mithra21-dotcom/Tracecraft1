@@ -3,16 +3,20 @@ package com.tracecraft.app.core.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.navArgument
 import androidx.navigation.compose.composable
 import com.tracecraft.app.core.di.AppContainer
-import com.tracecraft.app.feature.auth.domain.model.SignedInUser
 import com.tracecraft.app.feature.dashboard.presentation.DashboardScreen
+import com.tracecraft.app.feature.dashboard.presentation.DashboardViewModel
 import com.tracecraft.app.feature.notifications.presentation.NotificationsScreen
 import com.tracecraft.app.feature.notifications.presentation.NotificationsViewModel
 import com.tracecraft.app.feature.profile.presentation.ProfileScreen
+import com.tracecraft.app.feature.profile.presentation.ProfileViewModel
 import com.tracecraft.app.feature.reports.presentation.ReportsScreen
 import com.tracecraft.app.feature.reports.presentation.ReportsViewModel
+import com.tracecraft.app.feature.reports.domain.model.ReportCategory
 import com.tracecraft.app.feature.search.presentation.SearchScreen
 import com.tracecraft.app.feature.search.presentation.SearchViewModel
 
@@ -26,10 +30,18 @@ fun NavGraphBuilder.tracecraftNavigation(
         if (user == null) {
             RedirectToLogin(onSignOut)
         } else {
+            val viewModel: DashboardViewModel =
+                viewModel(factory = appContainer.dashboardViewModelFactory)
             DashboardScreen(
                 user = user,
+                viewModel = viewModel,
                 onOpenReports = { onNavigate(AppDestination.REPORTS) },
-                onOpenSearch = { onNavigate(AppDestination.SEARCH) },
+                onOpenSearch = { category ->
+                    onNavigate(
+                        category?.let { AppDestination.searchByCategory(it.name) }
+                            ?: AppDestination.SEARCH,
+                    )
+                },
                 onOpenProfile = { onNavigate(AppDestination.PROFILE) },
             )
         }
@@ -39,10 +51,25 @@ fun NavGraphBuilder.tracecraftNavigation(
             viewModel(factory = appContainer.reportsViewModelFactory)
         ReportsScreen(viewModel = viewModel)
     }
-    composable(AppDestination.SEARCH) {
+    composable(
+        route = AppDestination.SEARCH_WITH_CATEGORY,
+        arguments = listOf(
+            navArgument(AppDestination.SEARCH_CATEGORY_ARGUMENT) {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            },
+        ),
+    ) { backStackEntry ->
         val viewModel: SearchViewModel =
             viewModel(factory = appContainer.searchViewModelFactory)
-        SearchScreen(viewModel = viewModel)
+        val initialCategory = backStackEntry.arguments
+            ?.getString(AppDestination.SEARCH_CATEGORY_ARGUMENT)
+            ?.let { requested -> ReportCategory.entries.firstOrNull { it.name == requested } }
+        SearchScreen(
+            viewModel = viewModel,
+            initialCategory = initialCategory,
+        )
     }
     composable(AppDestination.NOTIFICATIONS) {
         val viewModel: NotificationsViewModel =
@@ -54,8 +81,10 @@ fun NavGraphBuilder.tracecraftNavigation(
         if (user == null) {
             RedirectToLogin(onSignOut)
         } else {
+            val viewModel: ProfileViewModel =
+                viewModel(factory = appContainer.profileViewModelFactory)
             ProfileScreen(
-                user = user,
+                viewModel = viewModel,
                 onSignOut = onSignOut,
             )
         }

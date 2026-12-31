@@ -34,7 +34,9 @@ fun TracecraftBottomBar(
     NavigationBar {
         navigationItems.forEach { item ->
             NavigationBarItem(
-                selected = currentDestination == item.destination,
+                selected = currentDestination == item.destination ||
+                    (item.destination == AppDestination.SEARCH &&
+                        currentDestination?.startsWith("${AppDestination.SEARCH}?") == true),
                 onClick = { onNavigate(item.destination) },
                 icon = { androidx.compose.material3.Icon(item.icon, contentDescription = item.label) },
                 label = { Text(item.label) },

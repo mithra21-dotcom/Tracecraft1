@@ -5,24 +5,35 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tracecraft.app.core.ui.components.SectionHeading
+import com.tracecraft.app.feature.reports.domain.model.ReportCategory
 import com.tracecraft.app.feature.reports.presentation.ReportCard
 
 @Composable
-fun SearchScreen(viewModel: SearchViewModel) {
+fun SearchScreen(
+    viewModel: SearchViewModel,
+    initialCategory: ReportCategory?,
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(initialCategory) {
+        viewModel.onCategoryChanged(initialCategory)
+    }
 
     Column(
         modifier = Modifier
@@ -33,7 +44,7 @@ fun SearchScreen(viewModel: SearchViewModel) {
     ) {
         SectionHeading(
             title = "Search reports",
-            subtitle = "Find lost items, found items, and missing pets.",
+            subtitle = "Find lost or found items and pets.",
         )
         OutlinedTextField(
             value = uiState.query,
@@ -42,6 +53,23 @@ fun SearchScreen(viewModel: SearchViewModel) {
             label = { Text("Search by report title") },
             singleLine = true,
         )
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(
+                selected = uiState.category == null,
+                onClick = { viewModel.onCategoryChanged(null) },
+                label = { Text("All reports") },
+            )
+            ReportCategory.entries.forEach { category ->
+                FilterChip(
+                    selected = uiState.category == category,
+                    onClick = { viewModel.onCategoryChanged(category) },
+                    label = { Text(category.label) },
+                )
+            }
+        }
 
         when {
             uiState.isLoading -> CircularProgressIndicator()

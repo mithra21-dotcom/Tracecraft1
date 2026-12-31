@@ -23,7 +23,7 @@ fun TracecraftApp(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination?.route
-    val showBottomBar = currentDestination in AppDestination.mainDestinations
+    val showBottomBar = AppDestination.isMainDestination(currentDestination)
 
     Scaffold(
         modifier = modifier,

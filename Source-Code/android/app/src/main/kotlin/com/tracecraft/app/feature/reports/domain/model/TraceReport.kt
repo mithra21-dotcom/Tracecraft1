@@ -4,6 +4,7 @@ enum class ReportCategory(val label: String) {
     LOST_ITEM("Lost item"),
     FOUND_ITEM("Found item"),
     MISSING_PET("Missing pet"),
+    FOUND_PET("Found pet"),
 }
 
 data class TraceReport(
