@@ -1,16 +1,13 @@
 package com.tracecraft.app.feature.reports.presentation
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -30,46 +27,55 @@ fun MyReportsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        SectionHeading(
-            title = "My reports",
-            subtitle = "Review and manage the reports you’ve submitted.",
-        )
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            MyReportsTab.entries.forEach { tab ->
-                FilterChip(
-                    selected = uiState.selectedTab == tab,
-                    onClick = { viewModel.selectTab(tab) },
-                    label = { Text(tab.label) },
-                )
+        item {
+            SectionHeading(
+                title = "My reports",
+                subtitle = "Review and manage the reports you’ve submitted.",
+            )
+        }
+        item {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MyReportsTab.entries.forEach { tab ->
+                    FilterChip(
+                        selected = uiState.selectedTab == tab,
+                        onClick = { viewModel.selectTab(tab) },
+                        label = { Text(tab.label) },
+                    )
+                }
             }
         }
 
         when {
-            uiState.isLoading -> CircularProgressIndicator()
-            uiState.error != null -> Text(
-                text = uiState.error ?: "Unable to load your reports.",
-                color = MaterialTheme.colorScheme.error,
-            )
-            uiState.visibleReports.isEmpty() -> Text(
-                text = "No reports in this view yet.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            else -> uiState.visibleReports.forEach { report ->
+            uiState.isLoading -> item { CircularProgressIndicator() }
+            uiState.error != null -> item {
+                Text(
+                    text = uiState.error ?: "Unable to load your reports.",
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            uiState.visibleReports.isEmpty() -> item {
+                Text(
+                    text = "No reports in this view yet.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            else -> items(
+                items = uiState.visibleReports,
+                key = { report -> report.id },
+            ) { report ->
                 ReportCard(
                     report = report,
                     onOpenReport = { onOpenReport(report.id) },
                 )
-                Spacer(modifier = Modifier.height(2.dp))
             }
         }
     }

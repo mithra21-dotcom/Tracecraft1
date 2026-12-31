@@ -1,6 +1,7 @@
 package com.tracecraft.app.feature.onboarding.data.repository
 
 import android.content.Context
+import androidx.core.content.edit
 import com.tracecraft.app.feature.onboarding.domain.repository.OnboardingRepository
 
 class SharedPreferencesOnboardingRepository(context: Context) : OnboardingRepository {
@@ -13,7 +14,9 @@ class SharedPreferencesOnboardingRepository(context: Context) : OnboardingReposi
         preferences.getBoolean(KEY_ONBOARDING_COMPLETE, false)
 
     override fun markOnboardingComplete() {
-        preferences.edit().putBoolean(KEY_ONBOARDING_COMPLETE, true).apply()
+        preferences.edit {
+            putBoolean(KEY_ONBOARDING_COMPLETE, true)
+        }
     }
 
     private companion object {

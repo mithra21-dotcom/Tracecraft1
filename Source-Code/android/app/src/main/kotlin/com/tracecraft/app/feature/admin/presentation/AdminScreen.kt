@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,131 +41,152 @@ fun AdminScreen(
     var pendingAction by remember { mutableStateOf<AdminAction?>(null) }
     var reason by remember { mutableStateOf("") }
 
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        SectionHeading(
-            title = "Administrator dashboard",
-            subtitle = "Manage accounts, review reports, and monitor Tracecraft activity.",
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f)) {
-                Text("Back")
-            }
-            Button(
-                onClick = viewModel::refresh,
-                modifier = Modifier.weight(1f),
-                enabled = !uiState.isLoading && !uiState.isWorking,
+        item {
+            SectionHeading(
+                title = "Administrator dashboard",
+                subtitle = "Manage accounts, review reports, and monitor Tracecraft activity.",
+            )
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Refresh")
+                OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f)) {
+                    Text("Back")
+                }
+                Button(
+                    onClick = viewModel::refresh,
+                    modifier = Modifier.weight(1f),
+                    enabled = !uiState.isLoading && !uiState.isWorking,
+                ) {
+                    Text("Refresh")
+                }
             }
         }
 
         if (uiState.isLoading && uiState.dashboard == null) {
-            CircularProgressIndicator()
+            item { CircularProgressIndicator() }
         }
         uiState.error?.let { message ->
-            Text(message, color = MaterialTheme.colorScheme.error)
+            item { Text(message, color = MaterialTheme.colorScheme.error) }
         }
         uiState.message?.let { message ->
-            Text(message, color = MaterialTheme.colorScheme.primary)
+            item { Text(message, color = MaterialTheme.colorScheme.primary) }
         }
-        if (uiState.isWorking) CircularProgressIndicator()
+        if (uiState.isWorking) item { CircularProgressIndicator() }
 
         uiState.dashboard?.let { dashboard ->
-            SectionHeading(
-                title = "Report statistics",
-                subtitle = "Current totals across the community.",
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(
-                    "Users" to dashboard.statistics["users"],
-                    "All reports" to dashboard.statistics["reports"],
-                    "Awaiting review" to dashboard.statistics["pendingReports"],
-                    "Open content flags" to dashboard.statistics["openContentReports"],
-                    "Active" to dashboard.statistics["activeReports"],
-                    "Resolved" to dashboard.statistics["resolvedReports"],
-                    "Closed" to dashboard.statistics["closedReports"],
-                ).chunked(2).forEach { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        row.forEach { (label, value) ->
-                            StatisticCard(
-                                label = label,
-                                value = value ?: 0L,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        if (row.size == 1) {
-                            StatisticCard(
-                                label = "",
-                                value = 0L,
-                                modifier = Modifier.weight(1f),
-                                isSpacer = true,
-                            )
+            item {
+                SectionHeading(
+                    title = "Report statistics",
+                    subtitle = "Current totals across the community.",
+                )
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(
+                        "Users" to dashboard.statistics["users"],
+                        "All reports" to dashboard.statistics["reports"],
+                        "Awaiting review" to dashboard.statistics["pendingReports"],
+                        "Open content flags" to dashboard.statistics["openContentReports"],
+                        "Active" to dashboard.statistics["activeReports"],
+                        "Resolved" to dashboard.statistics["resolvedReports"],
+                        "Closed" to dashboard.statistics["closedReports"],
+                    ).chunked(2).forEach { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            row.forEach { (label, value) ->
+                                StatisticCard(
+                                    label = label,
+                                    value = value ?: 0L,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (row.size == 1) {
+                                StatisticCard(
+                                    label = "",
+                                    value = 0L,
+                                    modifier = Modifier.weight(1f),
+                                    isSpacer = true,
+                                )
+                            }
                         }
                     }
                 }
             }
-            SectionHeading(
-                title = "Report categories",
-                subtitle = "Submissions by type.",
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    "Lost items" to "LOST_ITEM",
-                    "Found items" to "FOUND_ITEM",
-                    "Missing pets" to "MISSING_PET",
-                    "Found pets" to "FOUND_PET",
-                ).forEach { (label, key) ->
-                    Text(
-                        "$label: ${dashboard.statistics[key] ?: 0L}",
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
+            item {
+                SectionHeading(
+                    title = "Report categories",
+                    subtitle = "Submissions by type.",
+                )
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        "Lost items" to "LOST_ITEM",
+                        "Found items" to "FOUND_ITEM",
+                        "Missing pets" to "MISSING_PET",
+                        "Found pets" to "FOUND_PET",
+                    ).forEach { (label, key) ->
+                        Text(
+                            "$label: ${dashboard.statistics[key] ?: 0L}",
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
                 }
             }
 
-            SectionHeading(
-                title = "Moderation queue",
-                subtitle = "New submissions and community flags. Approval publishes a report; rejection closes it.",
-            )
+            item {
+                SectionHeading(
+                    title = "Moderation queue",
+                    subtitle = "New submissions and community flags. Approval publishes a report; rejection closes it.",
+                )
+            }
             if (dashboard.moderationQueue.isEmpty()) {
-                Text("The moderation queue is clear.")
+                item { Text("The moderation queue is clear.") }
             } else {
-                dashboard.moderationQueue.forEach { item ->
+                items(
+                    items = dashboard.moderationQueue,
+                    key = { queueItem -> queueItem.reportId },
+                ) { queueItem ->
                     ModerationQueueCard(
-                        item = item,
+                        item = queueItem,
                         enabled = !uiState.isWorking,
-                        onOpenReport = { onOpenReport(item.reportId) },
+                        onOpenReport = { onOpenReport(queueItem.reportId) },
                         onApprove = {
                             reason = ""
-                            pendingAction = AdminAction.Review(item.reportId, "APPROVE")
+                            pendingAction = AdminAction.Review(queueItem.reportId, "APPROVE")
                         },
                         onReject = {
                             reason = ""
-                            pendingAction = AdminAction.Review(item.reportId, "REJECT")
+                            pendingAction = AdminAction.Review(queueItem.reportId, "REJECT")
                         },
                     )
                 }
             }
 
-            SectionHeading(
-                title = "Audit history",
-                subtitle = "Recent administrator and automated moderation actions.",
-            )
+            item {
+                SectionHeading(
+                    title = "Audit history",
+                    subtitle = "Recent administrator and automated moderation actions.",
+                )
+            }
             if (dashboard.moderationHistory.isEmpty()) {
-                Text("No moderation actions have been recorded.")
+                item { Text("No moderation actions have been recorded.") }
             } else {
-                dashboard.moderationHistory.forEach { entry ->
+                items(
+                    items = dashboard.moderationHistory,
+                    key = { entry -> entry.id },
+                ) { entry ->
                     TracecraftCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             modifier = Modifier
@@ -201,11 +222,16 @@ fun AdminScreen(
                 }
             }
 
-            SectionHeading(
-                title = "User management",
-                subtitle = "Disable accounts that violate community rules. Administrator accounts are protected.",
-            )
-            dashboard.users.forEach { user ->
+            item {
+                SectionHeading(
+                    title = "User management",
+                    subtitle = "Disable accounts that violate community rules. Administrator accounts are protected.",
+                )
+            }
+            items(
+                items = dashboard.users,
+                key = { user -> user.uid },
+            ) { user ->
                 ManagedUserCard(
                     user = user,
                     enabled = !uiState.isWorking,
@@ -216,15 +242,17 @@ fun AdminScreen(
                 )
             }
             if (dashboard.nextUserPageToken != null) {
-                OutlinedButton(
-                    onClick = viewModel::loadMoreUsers,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !uiState.isLoadingMoreUsers && !uiState.isWorking,
-                ) {
-                    if (uiState.isLoadingMoreUsers) {
-                        CircularProgressIndicator()
-                    } else {
-                        Text("Load more users")
+                item {
+                    OutlinedButton(
+                        onClick = viewModel::loadMoreUsers,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !uiState.isLoadingMoreUsers && !uiState.isWorking,
+                    ) {
+                        if (uiState.isLoadingMoreUsers) {
+                            CircularProgressIndicator()
+                        } else {
+                            Text("Load more users")
+                        }
                     }
                 }
             }

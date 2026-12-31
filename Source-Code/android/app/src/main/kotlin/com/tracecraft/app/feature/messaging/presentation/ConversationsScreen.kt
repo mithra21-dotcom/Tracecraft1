@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,30 +40,34 @@ fun ConversationsScreen(
         }
     }
 
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        SectionHeading(
-            title = "Messages",
-            subtitle = "Private conversations about Tracecraft reports.",
-        )
-        if (uiState.isOpeningConversation) {
-            CircularProgressIndicator()
+        item {
+            SectionHeading(
+                title = "Messages",
+                subtitle = "Private conversations about Tracecraft reports.",
+            )
         }
+        if (uiState.isOpeningConversation) item { CircularProgressIndicator() }
         uiState.error?.let { message ->
-            Text(message, color = MaterialTheme.colorScheme.error)
+            item { Text(message, color = MaterialTheme.colorScheme.error) }
         }
         when {
-            uiState.isLoading -> CircularProgressIndicator()
-            uiState.conversations.isEmpty() && !uiState.isOpeningConversation -> Text(
-                text = "Your private conversations will appear here.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            else -> uiState.conversations.forEach { conversation ->
+            uiState.isLoading -> item { CircularProgressIndicator() }
+            uiState.conversations.isEmpty() && !uiState.isOpeningConversation -> item {
+                Text(
+                    text = "Your private conversations will appear here.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            else -> items(
+                items = uiState.conversations,
+                key = { conversation -> conversation.id },
+            ) { conversation ->
                 TracecraftCard(
                     modifier = Modifier
                         .fillMaxWidth()

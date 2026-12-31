@@ -9,9 +9,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -46,86 +46,96 @@ fun NotificationsScreen(viewModel: NotificationsViewModel) {
         if (granted) viewModel.registerDevice()
     }
 
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        SectionHeading(
-            title = "Notifications",
-            subtitle = "Messages, contact requests, report updates, and moderation notices.",
-        )
-        TracecraftCard(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Text(
-                    text = when (uiState) {
-                        NotificationsUiState.Registered -> "This device is registered for updates."
-                        else -> "Enable notifications on this device to receive community alerts."
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                if (permissionDenied) {
-                    Text(
-                        text = "Notification permission is off. Enable it in Android app settings to receive alerts.",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                if (uiState is NotificationsUiState.Error) {
-                    Text(
-                        text = (uiState as NotificationsUiState.Error).message,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                Button(
-                    onClick = {
-                        if (
-                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.POST_NOTIFICATIONS,
-                            ) != PackageManager.PERMISSION_GRANTED
-                        ) {
-                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            viewModel.registerDevice()
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = uiState != NotificationsUiState.Loading,
+        item {
+            SectionHeading(
+                title = "Notifications",
+                subtitle = "Messages, contact requests, report updates, and moderation notices.",
+            )
+        }
+        item {
+            TracecraftCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    if (uiState == NotificationsUiState.Loading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.padding(vertical = 2.dp),
-                            strokeWidth = 2.dp,
+                    Text(
+                        text = when (uiState) {
+                            NotificationsUiState.Registered -> "This device is registered for updates."
+                            else -> "Enable notifications on this device to receive community alerts."
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    if (permissionDenied) {
+                        Text(
+                            text = "Notification permission is off. Enable it in Android app settings to receive alerts.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
                         )
-                    } else {
-                        Text("Enable notifications")
+                    }
+                    if (uiState is NotificationsUiState.Error) {
+                        Text(
+                            text = (uiState as NotificationsUiState.Error).message,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            if (
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS,
+                                ) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                viewModel.registerDevice()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = uiState != NotificationsUiState.Loading,
+                    ) {
+                        if (uiState == NotificationsUiState.Loading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.padding(vertical = 2.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Text("Enable notifications")
+                        }
                     }
                 }
             }
         }
 
-        SectionHeading(
-            title = "Your alerts",
-            subtitle = "Latest activity for your account.",
-        )
+        item {
+            SectionHeading(
+                title = "Your alerts",
+                subtitle = "Latest activity for your account.",
+            )
+        }
         feedState.error?.let { message ->
-            Text(message, color = MaterialTheme.colorScheme.error)
+            item { Text(message, color = MaterialTheme.colorScheme.error) }
         }
         when {
-            feedState.isLoading -> CircularProgressIndicator()
-            feedState.notifications.isEmpty() -> Text(
-                text = "No notifications yet.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            else -> feedState.notifications.forEach { notification ->
+            feedState.isLoading -> item { CircularProgressIndicator() }
+            feedState.notifications.isEmpty() -> item {
+                Text(
+                    text = "No notifications yet.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            else -> items(
+                items = feedState.notifications,
+                key = { notification -> notification.id },
+            ) { notification ->
                 NotificationCard(
                     notification = notification,
                     isWorking = feedState.workingNotificationId == notification.id,

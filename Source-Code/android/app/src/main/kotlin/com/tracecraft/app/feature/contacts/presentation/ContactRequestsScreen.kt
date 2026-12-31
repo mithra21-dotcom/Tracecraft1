@@ -4,9 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -36,39 +36,51 @@ fun ContactRequestsScreen(
         initialReportId?.let(viewModel::requestContact)
     }
 
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        SectionHeading(
-            title = if (initialReportId == null) "Contact requests" else "Request contact",
-            subtitle = "Contact requests are private to the sender and report owner.",
-        )
-        if (uiState.isCreating) CircularProgressIndicator()
-        uiState.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-        uiState.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        item {
+            SectionHeading(
+                title = if (initialReportId == null) "Contact requests" else "Request contact",
+                subtitle = "Contact requests are private to the sender and report owner.",
+            )
+        }
+        if (uiState.isCreating) item { CircularProgressIndicator() }
+        uiState.message?.let { message ->
+            item { Text(message, color = MaterialTheme.colorScheme.primary) }
+        }
+        uiState.error?.let { message ->
+            item { Text(message, color = MaterialTheme.colorScheme.error) }
+        }
         if (initialReportId != null && uiState.error != null && !uiState.isCreating) {
-            Button(
-                onClick = { viewModel.requestContact(initialReportId) },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Retry request")
+            item {
+                Button(
+                    onClick = { viewModel.requestContact(initialReportId) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Retry request")
+                }
             }
         }
         when {
-            uiState.isLoading -> CircularProgressIndicator()
-            uiState.requests.isEmpty() -> Text(
-                text = if (initialReportId == null) {
-                    "You have no incoming contact requests."
-                } else {
-                    "Incoming requests for your reports will appear here."
-                },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            else -> uiState.requests.forEach { request ->
+            uiState.isLoading -> item { CircularProgressIndicator() }
+            uiState.requests.isEmpty() -> item {
+                Text(
+                    text = if (initialReportId == null) {
+                        "You have no incoming contact requests."
+                    } else {
+                        "Incoming requests for your reports will appear here."
+                    },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            else -> items(
+                items = uiState.requests,
+                key = { request -> request.id },
+            ) { request ->
                 ContactRequestCard(
                     request = request,
                     isWorking = uiState.workingRequestId == request.id,
