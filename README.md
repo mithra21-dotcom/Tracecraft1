@@ -94,3 +94,9 @@ location, or pet details and last-seen/found location. Found-pet reports also
 capture a found date and contact preference. Photographs are previewed,
 compressed to JPEG before upload, and stored under the signed-in owner's
 Firebase Storage path with upload progress and error feedback.
+Approximate location uses coarse device permission and reverse-geocodes to a
+locality; users can enter or edit that locality manually. Coordinates are not
+stored. Search supports report type, exact item category, normalized exact
+locality, posted-date sorting, and cursor-based pages. Firestore may request a
+composite index for a combination of equality filters and date ordering; create
+the suggested index in Firebase Console when that query is first used.

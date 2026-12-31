@@ -6,19 +6,27 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
 import android.util.Log
+import android.util.Base64
 import androidx.exifinterface.media.ExifInterface
 import com.google.android.gms.tasks.OnCanceledListener
 import com.google.android.gms.tasks.OnFailureListener
 import com.google.android.gms.tasks.OnSuccessListener
 import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.Source
+import com.google.firebase.Timestamp
 import com.google.firebase.storage.OnProgressListener
 import com.google.firebase.storage.StorageMetadata
 import com.google.firebase.storage.UploadTask
 import com.tracecraft.app.core.firebase.FirebaseServices
 import com.tracecraft.app.feature.reports.domain.model.ContactPreference
 import com.tracecraft.app.feature.reports.domain.model.ReportCategory
+import com.tracecraft.app.feature.reports.domain.model.ReportSearchFilters
+import com.tracecraft.app.feature.reports.domain.model.ReportSearchPage
+import com.tracecraft.app.feature.reports.domain.model.ReportSortOrder
 import com.tracecraft.app.feature.reports.domain.model.ReportSubmission
 import com.tracecraft.app.feature.reports.domain.model.TraceReport
 import com.tracecraft.app.feature.reports.domain.repository.ReportRepository
@@ -50,18 +58,56 @@ class FirebaseReportRepository(
             .orderBy(FIELD_CREATED_AT, Query.Direction.DESCENDING)
             .limit(MAX_REPORTS))
 
-    override fun searchReports(query: String): Flow<List<TraceReport>> {
+    override suspend fun searchReports(
+        filters: ReportSearchFilters,
+        pageToken: String?,
+    ): ReportSearchPage {
         val collection = firebaseServices.requireFirestore().collection(REPORTS_COLLECTION)
-        val normalized = query.trim().lowercase()
-        val firestoreQuery = if (normalized.isEmpty()) {
-            collection.orderBy(FIELD_CREATED_AT, Query.Direction.DESCENDING)
-        } else {
-            collection
-                .orderBy(FIELD_TITLE_LOWERCASE)
-                .startAt(normalized)
-                .endAt("$normalized\uf8ff")
+        var firestoreQuery: Query = collection
+        filters.reportType?.let { type ->
+            firestoreQuery = firestoreQuery.whereEqualTo(FIELD_CATEGORY, type.name)
         }
-        return observe(firestoreQuery.limit(MAX_REPORTS))
+        filters.itemCategory.trim().takeIf(String::isNotEmpty)?.let { itemCategory ->
+            firestoreQuery = firestoreQuery.whereEqualTo(FIELD_ITEM_CATEGORY, itemCategory)
+        }
+        filters.locality.trim().takeIf(String::isNotEmpty)?.let { locality ->
+            firestoreQuery = firestoreQuery.whereEqualTo(
+                FIELD_LOCALITY_KEY,
+                normalizeLocality(locality),
+            )
+        }
+        val direction = when (filters.sortOrder) {
+            ReportSortOrder.NEWEST_FIRST -> Query.Direction.DESCENDING
+            ReportSortOrder.OLDEST_FIRST -> Query.Direction.ASCENDING
+        }
+        firestoreQuery = firestoreQuery
+            .orderBy(FIELD_CREATED_AT, direction)
+            .orderBy(FieldPath.documentId(), direction)
+
+        pageToken?.let { token ->
+            val cursor = decodePageToken(token)
+            firestoreQuery = firestoreQuery.startAfter(
+                Timestamp(cursor.seconds, cursor.nanoseconds),
+                cursor.documentId,
+            )
+        }
+
+        val documents = firestoreQuery
+            .limit(SEARCH_PAGE_SIZE + 1L)
+            .get(Source.SERVER)
+            .await()
+            .documents
+        val hasMore = documents.size > SEARCH_PAGE_SIZE
+        val pageDocuments = documents.take(SEARCH_PAGE_SIZE)
+        val nextPageToken = if (hasMore) {
+            pageDocuments.lastOrNull()?.let(::encodePageToken)
+        } else {
+            null
+        }
+        return ReportSearchPage(
+            reports = pageDocuments.mapNotNull { it.toTraceReport() },
+            nextPageToken = nextPageToken,
+        )
     }
 
     override suspend fun createReport(
@@ -112,7 +158,9 @@ class FirebaseReportRepository(
                 FIELD_CREATED_AT to FieldValue.serverTimestamp(),
                 FIELD_ITEM_CATEGORY to submission.itemCategory?.trim()?.takeIf(String::isNotEmpty),
                 FIELD_REPORT_DATE_MILLIS to submission.reportDateMillis,
-                FIELD_LOCATION to submission.location.trim(),
+                FIELD_LOCATION to submission.location?.trim()?.takeIf(String::isNotEmpty),
+                FIELD_LOCALITY to submission.locality.trim(),
+                FIELD_LOCALITY_KEY to normalizeLocality(submission.locality),
                 FIELD_ADDITIONAL_INFORMATION to submission.additionalInformation
                     ?.trim()
                     ?.takeIf(String::isNotEmpty),
@@ -247,7 +295,7 @@ class FirebaseReportRepository(
         require(submission.description.isNotBlank()) {
             "Add a description or item details."
         }
-        require(submission.location.isNotBlank()) { "Enter an approximate location." }
+        require(submission.locality.isNotBlank()) { "Enter an approximate locality." }
         if (isPetReport) {
             require(!submission.animalType.isNullOrBlank()) { "Enter the animal type." }
             require(!submission.breed.isNullOrBlank()) {
@@ -289,43 +337,79 @@ class FirebaseReportRepository(
                 )
                 return@addSnapshotListener
             }
-            trySend(reportSnapshot.documents.mapNotNull { document ->
-                    val category = document.getString(FIELD_CATEGORY)
-                        ?.let { value -> ReportCategory.entries.firstOrNull { it.name == value } }
-                    val title = document.getString(FIELD_TITLE)
-                    val ownerId = document.getString(FIELD_OWNER_ID)
-                    if (category == null || title == null || ownerId == null) {
-                        null
-                    } else {
-                        TraceReport(
-                            id = document.id,
-                            ownerId = ownerId,
-                            category = category,
-                            title = title,
-                            description = document.getString(FIELD_DESCRIPTION).orEmpty(),
-                            imageUrl = document.getString(FIELD_IMAGE_URL),
-                            createdAtMillis = document.getTimestamp(FIELD_CREATED_AT)
-                                ?.toDate()
-                                ?.time,
-                            itemCategory = document.getString(FIELD_ITEM_CATEGORY),
-                            reportDateMillis = document.getLong(FIELD_REPORT_DATE_MILLIS),
-                            location = document.getString(FIELD_LOCATION),
-                            additionalInformation = document
-                                .getString(FIELD_ADDITIONAL_INFORMATION),
-                            animalType = document.getString(FIELD_ANIMAL_TYPE),
-                            breed = document.getString(FIELD_BREED),
-                            color = document.getString(FIELD_COLOR),
-                            contactPreference = document
-                                .getString(FIELD_CONTACT_PREFERENCE)
-                                ?.let { value ->
-                                    ContactPreference.entries.firstOrNull { it.name == value }
-                                },
-                        )
-                    }
-                })
+            trySend(reportSnapshot.documents.mapNotNull { it.toTraceReport() })
         }
         awaitClose { listener.remove() }
     }
+
+    private fun DocumentSnapshot.toTraceReport(): TraceReport? {
+        val category = getString(FIELD_CATEGORY)
+            ?.let { value -> ReportCategory.entries.firstOrNull { it.name == value } }
+        val title = getString(FIELD_TITLE)
+        val ownerId = getString(FIELD_OWNER_ID)
+        if (category == null || title == null || ownerId == null) return null
+        val locality = getString(FIELD_LOCALITY) ?: getString(FIELD_LOCATION)
+
+        return TraceReport(
+            id = id,
+            ownerId = ownerId,
+            category = category,
+            title = title,
+            description = getString(FIELD_DESCRIPTION).orEmpty(),
+            imageUrl = getString(FIELD_IMAGE_URL),
+            createdAtMillis = getTimestamp(FIELD_CREATED_AT)?.toDate()?.time,
+            itemCategory = getString(FIELD_ITEM_CATEGORY),
+            locality = locality,
+            location = getString(FIELD_LOCATION)?.takeIf { it != locality },
+            reportDateMillis = getLong(FIELD_REPORT_DATE_MILLIS),
+            additionalInformation = getString(FIELD_ADDITIONAL_INFORMATION),
+            animalType = getString(FIELD_ANIMAL_TYPE),
+            breed = getString(FIELD_BREED),
+            color = getString(FIELD_COLOR),
+            contactPreference = getString(FIELD_CONTACT_PREFERENCE)
+                ?.let { value -> ContactPreference.entries.firstOrNull { it.name == value } },
+        )
+    }
+
+    private fun encodePageToken(document: DocumentSnapshot): String {
+        val timestamp = document.getTimestamp(FIELD_CREATED_AT)
+            ?: throw IllegalStateException("A report is missing its creation date.")
+        val encodedId = Base64.encodeToString(
+            document.id.toByteArray(Charsets.UTF_8),
+            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING,
+        )
+        return "${timestamp.seconds}:${timestamp.nanoseconds}:$encodedId"
+    }
+
+    private fun decodePageToken(token: String): SearchCursor {
+        val values = token.split(':', limit = 3)
+        if (values.size != 3) throw IllegalArgumentException("Invalid search page token.")
+        val seconds = values[0].toLongOrNull()
+            ?: throw IllegalArgumentException("Invalid search page token.")
+        val nanoseconds = values[1].toIntOrNull()
+            ?: throw IllegalArgumentException("Invalid search page token.")
+        val documentId = try {
+            String(
+                Base64.decode(
+                    values[2],
+                    Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING,
+                ),
+                Charsets.UTF_8,
+            )
+        } catch (error: IllegalArgumentException) {
+            throw IllegalArgumentException("Invalid search page token.", error)
+        }
+        return SearchCursor(seconds, nanoseconds, documentId)
+    }
+
+    private fun normalizeLocality(value: String): String =
+        value.trim().lowercase().replace(LOCALITY_WHITESPACE_REGEX, " ")
+
+    private data class SearchCursor(
+        val seconds: Long,
+        val nanoseconds: Int,
+        val documentId: String,
+    )
 
     private companion object {
         const val REPORTS_COLLECTION = "reports"
@@ -339,6 +423,8 @@ class FirebaseReportRepository(
         const val FIELD_ITEM_CATEGORY = "itemCategory"
         const val FIELD_REPORT_DATE_MILLIS = "reportDateMillis"
         const val FIELD_LOCATION = "location"
+        const val FIELD_LOCALITY = "locality"
+        const val FIELD_LOCALITY_KEY = "localityKey"
         const val FIELD_ADDITIONAL_INFORMATION = "additionalInformation"
         const val FIELD_ANIMAL_TYPE = "animalType"
         const val FIELD_BREED = "breed"
@@ -348,6 +434,8 @@ class FirebaseReportRepository(
         const val MAX_PHOTO_DIMENSION = 1600
         const val JPEG_QUALITY = 82
         const val MAX_PHOTO_SIZE_BYTES = 8 * 1024 * 1024L
+        const val SEARCH_PAGE_SIZE = 20
+        val LOCALITY_WHITESPACE_REGEX = Regex("\\s+")
         const val TAG = "TracecraftReportPhoto"
     }
 }

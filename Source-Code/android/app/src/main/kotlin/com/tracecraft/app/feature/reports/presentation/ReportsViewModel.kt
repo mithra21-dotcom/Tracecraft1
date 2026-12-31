@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.google.firebase.FirebaseException
 import com.google.firebase.storage.StorageException
 import com.tracecraft.app.feature.reports.domain.model.ReportSubmission
+import com.tracecraft.app.feature.reports.domain.repository.ApproximateLocationRepository
 import com.tracecraft.app.feature.reports.domain.repository.ReportRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +17,7 @@ import java.io.IOException
 
 class ReportsViewModel(
     private val reportRepository: ReportRepository,
+    private val approximateLocationRepository: ApproximateLocationRepository,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ReportsUiState())
     val uiState = _uiState.asStateFlow()
@@ -30,6 +32,55 @@ class ReportsViewModel(
                     _uiState.update { it.copy(reports = reports, isLoading = false, error = null) }
                 }
         }
+    }
+
+    fun findApproximateLocality(onLocalityFound: (String) -> Unit) {
+        if (_uiState.value.isFindingLocation) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isFindingLocation = true, locationError = null) }
+            try {
+                onLocalityFound(approximateLocationRepository.findApproximateLocality())
+                _uiState.update { it.copy(isFindingLocation = false) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: IOException) {
+                _uiState.update {
+                    it.copy(
+                        isFindingLocation = false,
+                        locationError = error.localizedMessage
+                            ?: "Could not resolve a locality. Enter one manually.",
+                    )
+                }
+            } catch (error: SecurityException) {
+                _uiState.update {
+                    it.copy(
+                        isFindingLocation = false,
+                        locationError = "Location permission is unavailable. Enter a locality manually.",
+                    )
+                }
+            } catch (error: IllegalStateException) {
+                _uiState.update {
+                    it.copy(
+                        isFindingLocation = false,
+                        locationError = error.localizedMessage
+                            ?: "Could not determine location. Enter one manually.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun setLocationPermissionDenied() {
+        _uiState.update {
+            it.copy(
+                locationError = "Approximate location permission was denied. You can still enter a locality manually.",
+            )
+        }
+    }
+
+    fun clearLocationError() {
+        _uiState.update { it.copy(locationError = null) }
     }
 
     fun createReport(submission: ReportSubmission) {

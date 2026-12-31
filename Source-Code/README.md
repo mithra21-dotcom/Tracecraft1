@@ -58,7 +58,13 @@ Report photos are previewed and compressed to JPEG before upload at
 `reports/{uid}/{reportId}.jpg`; upload progress and errors are shown in the
 form. Profile statistics count the user's reports in each supported category.
 The dashboard supports search, lost/found items, missing/found pets, and recent
-community reports.
+community reports. Report forms request coarse location only to resolve an
+approximate locality; the locality can also be entered or edited manually, and
+device coordinates are never persisted. Search filters by report type, exact
+item category, normalized exact locality, posted-date sort order, and supports
+cursor pagination. Firestore may prompt for a composite index when combining
+equality filters with date ordering; create the suggested index in Firebase
+Console when needed.
 Firebase Auth restores verified sessions on app launch; sign-out clears the
 local session. Add the config file before running the app to verify
 connectivity; builds without it remain supported but Firebase operations are

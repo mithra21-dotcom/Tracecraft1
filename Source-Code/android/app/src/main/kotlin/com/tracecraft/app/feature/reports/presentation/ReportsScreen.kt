@@ -1,8 +1,11 @@
 package com.tracecraft.app.feature.reports.presentation
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
@@ -56,7 +60,8 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
     var breed by remember { mutableStateOf("") }
     var color by remember { mutableStateOf("") }
     var contactPreference by remember { mutableStateOf<ContactPreference?>(null) }
-    var location by remember { mutableStateOf("") }
+    var locality by remember { mutableStateOf("") }
+    var locationDetails by remember { mutableStateOf("") }
     var reportDateMillis by remember { mutableStateOf<Long?>(null) }
     var category by remember { mutableStateOf(ReportCategory.LOST_ITEM) }
     var imageUri by remember { mutableStateOf<Uri?>(null) }
@@ -64,6 +69,16 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
     ) { imageUri = it }
+    val context = LocalContext.current
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            viewModel.findApproximateLocality { locality = it }
+        } else {
+            viewModel.setLocationPermissionDenied()
+        }
+    }
     val isPetReport = category == ReportCategory.MISSING_PET ||
         category == ReportCategory.FOUND_PET
     val needsEventDate = category == ReportCategory.LOST_ITEM ||
@@ -82,7 +97,8 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
             breed = ""
             color = ""
             contactPreference = null
-            location = ""
+            locality = ""
+            locationDetails = ""
             reportDateMillis = null
             imageUri = null
             validationMessage = null
@@ -221,22 +237,66 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
                     )
                 }
                 OutlinedTextField(
-                    value = location,
-                    onValueChange = { location = it },
+                    value = locality,
+                    onValueChange = {
+                        locality = it
+                        viewModel.clearLocationError()
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     label = {
                         Text(
                             when (category) {
-                                ReportCategory.LOST_ITEM -> "Approximate location"
-                                ReportCategory.FOUND_ITEM -> "Found location"
-                                ReportCategory.FOUND_PET -> "Approximate found location"
-                                ReportCategory.MISSING_PET -> "Last seen location"
+                                ReportCategory.LOST_ITEM -> "Approximate locality"
+                                ReportCategory.FOUND_ITEM -> "Found locality"
+                                ReportCategory.FOUND_PET -> "Approximate found locality"
+                                ReportCategory.MISSING_PET -> "Last seen locality"
                             },
                         )
                     },
-                    placeholder = { Text("City, neighborhood, or nearby landmark") },
+                    placeholder = { Text("Enter a city or neighborhood manually") },
                     singleLine = true,
                 )
+                OutlinedTextField(
+                    value = locationDetails,
+                    onValueChange = { locationDetails = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Nearby landmark (optional)") },
+                    placeholder = { Text("A nearby landmark or cross-street") },
+                    singleLine = true,
+                )
+                OutlinedButton(
+                    onClick = {
+                        if (
+                            ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.ACCESS_COARSE_LOCATION,
+                            ) == PackageManager.PERMISSION_GRANTED
+                        ) {
+                            viewModel.findApproximateLocality { locality = it }
+                        } else {
+                            locationPermissionLauncher.launch(
+                                Manifest.permission.ACCESS_COARSE_LOCATION,
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !uiState.isFindingLocation && !uiState.isSubmitting,
+                ) {
+                    if (uiState.isFindingLocation) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.height(20.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Text("Use my approximate location")
+                    }
+                }
+                uiState.locationError?.let { message ->
+                    Text(
+                        text = message,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 TextButton(
                     onClick = { imagePicker.launch("image/*") },
                     enabled = !uiState.isSubmitting,
@@ -297,7 +357,7 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
                             itemCategory = itemCategory,
                             description = description,
                             reportDateMillis = reportDateMillis,
-                            location = location,
+                            locality = locality,
                             animalType = animalType,
                             breed = breed,
                             color = color,
@@ -313,9 +373,11 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
                                         title = title.trim(),
                                         description = description.trim(),
                                         imageUri = photo,
+                                        locality = locality.trim(),
+                                        location = locationDetails.trim()
+                                            .takeIf(String::isNotEmpty),
                                         itemCategory = itemCategory.takeIf { !isPetReport },
                                         reportDateMillis = reportDateMillis,
-                                        location = location.trim(),
                                         additionalInformation = additionalInformation
                                             .takeIf { isFoundItem },
                                         animalType = animalType.takeIf { isPetReport },
@@ -422,7 +484,7 @@ private fun validateReport(
     itemCategory: String,
     description: String,
     reportDateMillis: Long?,
-    location: String,
+    locality: String,
     animalType: String,
     breed: String,
     color: String,
@@ -449,7 +511,7 @@ private fun validateReport(
     ) {
         return "Select the date for this report."
     }
-    if (location.isBlank()) return "Enter an approximate location."
+    if (locality.isBlank()) return "Enter an approximate locality."
     if (imageUri == null) return "Add a photograph to this report."
     return null
 }

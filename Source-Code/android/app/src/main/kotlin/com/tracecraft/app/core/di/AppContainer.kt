@@ -16,6 +16,8 @@ import com.tracecraft.app.feature.profile.data.repository.FirebaseProfileReposit
 import com.tracecraft.app.feature.profile.domain.repository.ProfileRepository
 import com.tracecraft.app.feature.profile.presentation.ProfileViewModelFactory
 import com.tracecraft.app.feature.reports.data.repository.FirebaseReportRepository
+import com.tracecraft.app.feature.reports.data.repository.FusedApproximateLocationRepository
+import com.tracecraft.app.feature.reports.domain.repository.ApproximateLocationRepository
 import com.tracecraft.app.feature.reports.domain.repository.ReportRepository
 import com.tracecraft.app.feature.reports.presentation.ReportsViewModelFactory
 import com.tracecraft.app.feature.search.presentation.SearchViewModelFactory
@@ -25,6 +27,8 @@ class AppContainer(context: Context) {
     val authRepository: AuthRepository = FirebaseAuthRepository(firebaseServices)
     val reportRepository: ReportRepository =
         FirebaseReportRepository(firebaseServices, context.applicationContext)
+    val approximateLocationRepository: ApproximateLocationRepository =
+        FusedApproximateLocationRepository(context.applicationContext)
     val notificationRepository: NotificationRepository =
         FirebaseNotificationRepository(firebaseServices)
     val profileRepository: ProfileRepository = FirebaseProfileRepository(firebaseServices)
@@ -38,7 +42,7 @@ class AppContainer(context: Context) {
     val profileViewModelFactory: ViewModelProvider.Factory =
         ProfileViewModelFactory(profileRepository)
     val reportsViewModelFactory: ViewModelProvider.Factory =
-        ReportsViewModelFactory(reportRepository)
+        ReportsViewModelFactory(reportRepository, approximateLocationRepository)
     val searchViewModelFactory: ViewModelProvider.Factory =
         SearchViewModelFactory(reportRepository)
     val notificationsViewModelFactory: ViewModelProvider.Factory =

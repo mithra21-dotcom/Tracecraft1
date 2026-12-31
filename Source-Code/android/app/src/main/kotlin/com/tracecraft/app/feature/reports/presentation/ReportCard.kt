@@ -66,7 +66,12 @@ fun ReportCard(report: TraceReport) {
             report.reportDateMillis?.let { date ->
                 ReportDetail(label = "Date", value = formatReportDate(date))
             }
-            report.location?.let { value -> ReportDetail(label = "Location", value = value) }
+            report.locality?.let { value ->
+                ReportDetail(label = "Approximate locality", value = value)
+            }
+            report.location?.let { value ->
+                ReportDetail(label = "Nearby landmark", value = value)
+            }
             report.additionalInformation?.let { value ->
                 ReportDetail(label = "Additional information", value = value)
             }
