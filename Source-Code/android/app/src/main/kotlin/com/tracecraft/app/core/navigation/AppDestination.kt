@@ -19,11 +19,15 @@ object AppDestination {
     const val MESSAGES_WITH_REPORT = "messages?reportId={reportId}"
     const val MESSAGE_THREAD = "message-thread/{conversationId}"
     const val CONVERSATION_ID_ARGUMENT = "conversationId"
+    const val CONTACT_REQUESTS = "contact-requests"
+    const val CONTACT_REQUESTS_WITH_REPORT = "contact-requests?reportId={reportId}"
 
     fun searchByCategory(category: String): String = "$SEARCH?category=$category"
     fun reportDetails(reportId: String): String = "report-details/$reportId"
     fun messagesForReport(reportId: String): String = "messages?reportId=$reportId"
     fun messageThread(conversationId: String): String = "message-thread/$conversationId"
+    fun contactRequestsForReport(reportId: String): String =
+        "contact-requests?reportId=$reportId"
 
     val mainDestinations = setOf(
         DASHBOARD,

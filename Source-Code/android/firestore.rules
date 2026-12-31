@@ -82,13 +82,18 @@ service cloud.firestore {
         && request.resource.data.ownerId == resource.data.ownerId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'title', 'titleLowercase', 'description', 'locality', 'localityKey',
-          'location', 'itemCategory', 'status'
-        ])
-        && (
-          !('status' in request.resource.data)
-          || request.resource.data.status in ['ACTIVE', 'RESOLVED']
-        );
+          'location', 'itemCategory'
+        ]);
       allow delete: if verifiedUser() && resource.data.ownerId == request.auth.uid;
+
+      match /statusHistory/{historyId} {
+        allow read: if verifiedUser()
+          && (
+            request.auth.uid == get(reportPath(reportId)).data.ownerId
+            || request.auth.token.moderator == true
+          );
+        allow write: if false;
+      }
     }
 
     match /conversations/{conversationId} {
@@ -159,6 +164,66 @@ service cloud.firestore {
           && request.resource.data.readAt == request.time;
         allow delete: if false;
       }
+    }
+
+    match /notifications/{notificationId} {
+      allow get, list: if verifiedUser()
+        && resource.data.userId == request.auth.uid;
+      allow create, delete: if false;
+      allow update: if verifiedUser()
+        && resource.data.userId == request.auth.uid
+        && resource.data.read == false
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['read', 'readAt'])
+        && request.resource.data.read == true
+        && request.resource.data.readAt == request.time;
+    }
+
+    match /contactRequests/{requestId} {
+      allow get, list: if verifiedUser()
+        && (
+          resource.data.senderId == request.auth.uid
+          || resource.data.recipientId == request.auth.uid
+        );
+      allow create: if verifiedUser()
+        && request.resource.data.keys().hasOnly([
+          'senderId', 'recipientId', 'reportId', 'reportTitle',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'senderId', 'recipientId', 'reportId', 'reportTitle',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.recipientId != request.auth.uid
+        && request.resource.data.reportId is string
+        && exists(reportPath(request.resource.data.reportId))
+        && request.resource.data.recipientId
+          == get(reportPath(request.resource.data.reportId)).data.ownerId
+        && get(reportPath(request.resource.data.reportId)).data.status != 'CLOSED'
+        && request.resource.data.reportTitle
+          == get(reportPath(request.resource.data.reportId)).data.title
+        && request.resource.data.status == 'PENDING'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if verifiedUser()
+        && resource.data.recipientId == request.auth.uid
+        && resource.data.status == 'PENDING'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'updatedAt', 'respondedAt'])
+        && request.resource.data.status in ['ACCEPTED', 'DECLINED']
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.respondedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /moderationRecords/{recordId} {
+      allow read: if verifiedUser() && request.auth.token.moderator == true;
+      allow write: if false;
+    }
+
+    match /moderators/{moderatorId} {
+      allow read, write: if false;
     }
   }
 }

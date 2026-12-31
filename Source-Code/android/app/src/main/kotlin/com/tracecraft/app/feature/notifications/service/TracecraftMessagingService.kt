@@ -1,7 +1,6 @@
 package com.tracecraft.app.feature.notifications.service
 
 import android.Manifest
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -46,7 +45,6 @@ class TracecraftMessagingService : FirebaseMessagingService() {
         val body = message.notification?.body ?: message.data["body"] ?: return
         if (!hasNotificationPermission()) return
 
-        createNotificationChannel()
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
         val pendingIntent = launchIntent?.let {
             PendingIntent.getActivity(
@@ -56,7 +54,7 @@ class TracecraftMessagingService : FirebaseMessagingService() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         }
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(this, TracecraftNotificationChannel.ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(title)
             .setContentText(body)
@@ -77,20 +75,7 @@ class TracecraftMessagingService : FirebaseMessagingService() {
                 Manifest.permission.POST_NOTIFICATIONS,
             ) == PackageManager.PERMISSION_GRANTED
 
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Community alerts",
-                NotificationManager.IMPORTANCE_DEFAULT,
-            )
-            getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(channel)
-        }
-    }
-
     private companion object {
         const val TAG = "TracecraftMessaging"
-        const val CHANNEL_ID = "tracecraft_community_alerts"
     }
 }

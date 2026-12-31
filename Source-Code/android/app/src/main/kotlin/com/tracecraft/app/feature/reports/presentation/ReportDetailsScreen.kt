@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -23,6 +24,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,11 +40,14 @@ fun ReportDetailsScreen(
     currentUserId: String,
     viewModel: ReportDetailsViewModel,
     onMessageOwner: (String) -> Unit,
+    onRequestContact: (String) -> Unit,
     onBack: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showEditDialog by remember { mutableStateOf(false) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
+    var statusForReview by remember { mutableStateOf<ReportStatus?>(null) }
+    var statusReason by remember { mutableStateOf("") }
     val report = uiState.report
 
     LaunchedEffect(reportId) { viewModel.load(reportId) }
@@ -92,29 +98,54 @@ fun ReportDetailsScreen(
                     }
                 }
 
-                if (report.ownerId == currentUserId) {
-                    Button(
-                        onClick = {
-                            viewModel.updateStatus(
-                                report.id,
-                                if (report.status == ReportStatus.RESOLVED) {
-                                    ReportStatus.ACTIVE
-                                } else {
-                                    ReportStatus.RESOLVED
-                                },
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !uiState.isWorking,
+                val isOwner = report.ownerId == currentUserId
+                val statuses = if (uiState.isModerator) {
+                    ReportStatus.entries
+                } else if (isOwner && report.status in listOf(
+                        ReportStatus.ACTIVE,
+                        ReportStatus.RESOLVED,
+                    )
+                ) {
+                    listOf(ReportStatus.ACTIVE, ReportStatus.RESOLVED)
+                } else {
+                    emptyList()
+                }
+                if (statuses.isNotEmpty()) {
+                    Text(
+                        text = "Update report status",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    androidx.compose.foundation.layout.Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            if (report.status == ReportStatus.RESOLVED) {
-                                "Reopen report"
-                            } else {
-                                "Mark as resolved"
-                            },
-                        )
+                        statuses.forEach { status ->
+                            FilterChip(
+                                selected = report.status == status,
+                                onClick = {
+                                    if (report.status != status) {
+                                        if (
+                                            uiState.isModerator &&
+                                            status in listOf(
+                                                ReportStatus.UNDER_REVIEW,
+                                                ReportStatus.CLOSED,
+                                            )
+                                        ) {
+                                            statusForReview = status
+                                        } else {
+                                            viewModel.updateStatus(report.id, status)
+                                        }
+                                    }
+                                },
+                                enabled = !uiState.isWorking,
+                                label = { Text(status.label) },
+                            )
+                        }
                     }
+                }
+                if (isOwner) {
                     OutlinedButton(
                         onClick = { showEditDialog = true },
                         modifier = Modifier.fillMaxWidth(),
@@ -135,6 +166,55 @@ fun ReportDetailsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text("Message report owner")
+                    }
+                    OutlinedButton(
+                        onClick = { onRequestContact(report.id) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Request contact")
+                    }
+                }
+                SectionHeading(
+                    title = "Status history",
+                    subtitle = "Authorized changes recorded for this report.",
+                )
+                when {
+                    uiState.isLoadingHistory -> CircularProgressIndicator()
+                    uiState.historyError != null -> Text(
+                        text = uiState.historyError ?: "Unable to load status history.",
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    uiState.statusHistory.isEmpty() -> Text(
+                        text = "No status changes recorded yet.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    else -> uiState.statusHistory.forEach { entry ->
+                        TracecraftCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Text(
+                                    text = "${entry.previousStatus?.label ?: "Created"} → ${entry.newStatus.label}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                                Text(
+                                    text = "${entry.actorRole.lowercase().replaceFirstChar(Char::uppercase)} · ${entry.changedBy}",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                entry.changedAtMillis?.let { changedAt ->
+                                    Text(
+                                        text = formatReportDate(changedAt),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                                entry.reason?.takeIf(String::isNotBlank)?.let { reason ->
+                                    Text(reason, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -188,6 +268,51 @@ fun ReportDetailsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirmation = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
+    statusForReview?.let { requestedStatus ->
+        AlertDialog(
+            onDismissRequest = {
+                statusForReview = null
+                statusReason = ""
+            },
+            title = { Text("Moderation reason") },
+            text = {
+                OutlinedTextField(
+                    value = statusReason,
+                    onValueChange = { statusReason = it.take(500) },
+                    label = { Text("Reason (required)") },
+                    minLines = 2,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val currentReport = report ?: return@TextButton
+                        viewModel.updateStatus(
+                            currentReport.id,
+                            requestedStatus,
+                            statusReason.trim(),
+                        )
+                        statusForReview = null
+                        statusReason = ""
+                    },
+                    enabled = statusReason.isNotBlank() && !uiState.isWorking,
+                ) {
+                    Text("Apply status")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        statusForReview = null
+                        statusReason = ""
+                    },
+                ) {
                     Text("Cancel")
                 }
             },

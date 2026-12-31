@@ -7,6 +7,9 @@
         android:name=".TracecraftApplication"
         android:label="@string/app_name"
         android:theme="@style/Theme.Tracecraft">
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="tracecraft_community_alerts" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

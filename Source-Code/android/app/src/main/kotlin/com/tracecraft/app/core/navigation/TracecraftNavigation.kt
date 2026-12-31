@@ -14,6 +14,8 @@ import com.tracecraft.app.feature.notifications.presentation.NotificationsScreen
 import com.tracecraft.app.feature.notifications.presentation.NotificationsViewModel
 import com.tracecraft.app.feature.profile.presentation.ProfileScreen
 import com.tracecraft.app.feature.profile.presentation.ProfileViewModel
+import com.tracecraft.app.feature.contacts.presentation.ContactRequestsScreen
+import com.tracecraft.app.feature.contacts.presentation.ContactRequestsViewModel
 import com.tracecraft.app.feature.messaging.presentation.ConversationsScreen
 import com.tracecraft.app.feature.messaging.presentation.ConversationsViewModel
 import com.tracecraft.app.feature.messaging.presentation.MessageThreadScreen
@@ -130,7 +132,32 @@ fun NavGraphBuilder.tracecraftNavigation(
                 onMessageOwner = { id ->
                     onNavigate(AppDestination.messagesForReport(id))
                 },
+                onRequestContact = { id ->
+                    onNavigate(AppDestination.contactRequestsForReport(id))
+                },
                 onBack = onBack,
+            )
+        }
+    }
+    composable(
+        route = AppDestination.CONTACT_REQUESTS_WITH_REPORT,
+        arguments = listOf(
+            navArgument("reportId") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            },
+        ),
+    ) { backStackEntry ->
+        val user = appContainer.authRepository.currentUser
+        if (user == null) {
+            RedirectToLogin(onSignOut)
+        } else {
+            val viewModel: ContactRequestsViewModel =
+                viewModel(factory = appContainer.contactRequestsViewModelFactory)
+            ContactRequestsScreen(
+                viewModel = viewModel,
+                initialReportId = backStackEntry.arguments?.getString("reportId"),
             )
         }
     }
@@ -182,9 +209,14 @@ fun NavGraphBuilder.tracecraftNavigation(
         }
     }
     composable(AppDestination.NOTIFICATIONS) {
-        val viewModel: NotificationsViewModel =
-            viewModel(factory = appContainer.notificationsViewModelFactory)
-        NotificationsScreen(viewModel = viewModel)
+        val user = appContainer.authRepository.currentUser
+        if (user == null) {
+            RedirectToLogin(onSignOut)
+        } else {
+            val viewModel: NotificationsViewModel =
+                viewModel(factory = appContainer.notificationsViewModelFactory)
+            NotificationsScreen(viewModel = viewModel)
+        }
     }
     composable(AppDestination.PROFILE) {
         val user = appContainer.authRepository.currentUser
@@ -198,6 +230,7 @@ fun NavGraphBuilder.tracecraftNavigation(
                 onSignOut = onSignOut,
                 onOpenMyReports = { onNavigate(AppDestination.MY_REPORTS) },
                 onOpenMessages = { onNavigate(AppDestination.MESSAGES) },
+                onOpenContactRequests = { onNavigate(AppDestination.CONTACT_REQUESTS) },
             )
         }
     }

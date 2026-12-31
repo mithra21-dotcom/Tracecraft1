@@ -5,6 +5,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.messaging.FirebaseMessaging
+import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.storage.FirebaseStorage
 
 class FirebaseServices(context: Context) {
@@ -24,6 +25,8 @@ class FirebaseServices(context: Context) {
     fun requireFirestore(): FirebaseFirestore = FirebaseFirestore.getInstance(requireApp())
 
     fun requireStorage(): FirebaseStorage = FirebaseStorage.getInstance(requireApp())
+
+    fun requireFunctions(): FirebaseFunctions = FirebaseFunctions.getInstance(requireApp())
 
     fun requireMessaging(): FirebaseMessaging {
         requireApp()

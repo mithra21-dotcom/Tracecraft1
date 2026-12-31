@@ -28,6 +28,7 @@ import com.tracecraft.app.feature.reports.domain.model.ReportSearchFilters
 import com.tracecraft.app.feature.reports.domain.model.ReportSearchPage
 import com.tracecraft.app.feature.reports.domain.model.ReportSortOrder
 import com.tracecraft.app.feature.reports.domain.model.ReportStatus
+import com.tracecraft.app.feature.reports.domain.model.ReportStatusHistoryEntry
 import com.tracecraft.app.feature.reports.domain.model.ReportSubmission
 import com.tracecraft.app.feature.reports.domain.model.TraceReport
 import com.tracecraft.app.feature.reports.domain.repository.ReportRepository
@@ -80,9 +81,38 @@ class FirebaseReportRepository(
             ?: throw IllegalStateException("This report is unavailable.")
     }
 
-    override suspend fun updateReportStatus(reportId: String, status: ReportStatus) {
-        val reference = ownedReportReference(reportId)
-        reference.update(FIELD_STATUS, status.name).await()
+    override suspend fun updateReportStatus(
+        reportId: String,
+        status: ReportStatus,
+        reason: String?,
+    ) {
+        firebaseServices.requireFunctions()
+            .getHttpsCallable(UPDATE_REPORT_STATUS_FUNCTION)
+            .call(
+                mapOf(
+                    "reportId" to reportId,
+                    "status" to status.name,
+                    "reason" to reason.orEmpty(),
+                ),
+            )
+            .await()
+    }
+
+    override fun observeStatusHistory(reportId: String): Flow<List<ReportStatusHistoryEntry>> =
+        observeStatusHistoryQuery(
+            firebaseServices.requireFirestore()
+                .collection(REPORTS_COLLECTION)
+                .document(reportId)
+                .collection(STATUS_HISTORY_COLLECTION)
+                .orderBy(FIELD_CHANGED_AT, Query.Direction.ASCENDING),
+        )
+
+    override suspend fun isCurrentUserModerator(): Boolean {
+        val user = firebaseServices.requireAuth().currentUser
+            ?.takeIf { it.isEmailVerified }
+            ?: return false
+        val token = user.getIdToken(true).await()
+        return token.claims[MODERATOR_CLAIM] == true
     }
 
     override suspend fun updateReportDetails(
@@ -406,6 +436,46 @@ class FirebaseReportRepository(
         awaitClose { listener.remove() }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeStatusHistoryQuery(
+        query: Query,
+    ): Flow<List<ReportStatusHistoryEntry>> = callbackFlow {
+        val listener = query.addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                close(error)
+                return@addSnapshotListener
+            }
+            if (snapshot == null) {
+                close(
+                    FirebaseFirestoreException(
+                        "Firestore returned an empty status history snapshot.",
+                        FirebaseFirestoreException.Code.UNKNOWN,
+                    ),
+                )
+                return@addSnapshotListener
+            }
+            val entries = snapshot.documents.mapNotNull { document ->
+                val newStatus = document.getString(FIELD_NEW_STATUS)
+                    ?.let { value -> ReportStatus.entries.firstOrNull { it.name == value } }
+                    ?: return@mapNotNull null
+                ReportStatusHistoryEntry(
+                    id = document.id,
+                    previousStatus = document.getString(FIELD_PREVIOUS_STATUS)
+                        ?.let { value ->
+                            ReportStatus.entries.firstOrNull { it.name == value }
+                        },
+                    newStatus = newStatus,
+                    changedBy = document.getString(FIELD_CHANGED_BY).orEmpty(),
+                    actorRole = document.getString(FIELD_ACTOR_ROLE).orEmpty(),
+                    reason = document.getString(FIELD_REASON),
+                    changedAtMillis = document.getTimestamp(FIELD_CHANGED_AT)?.toDate()?.time,
+                )
+            }
+            trySend(entries)
+        }
+        awaitClose { listener.remove() }
+    }
+
     private fun DocumentSnapshot.toTraceReport(): TraceReport? {
         val category = getString(FIELD_CATEGORY)
             ?.let { value -> ReportCategory.entries.firstOrNull { it.name == value } }
@@ -505,6 +575,15 @@ class FirebaseReportRepository(
         const val FIELD_IMAGE_URL = "imageUrl"
         const val FIELD_CREATED_AT = "createdAt"
         const val FIELD_STATUS = "status"
+        const val FIELD_PREVIOUS_STATUS = "previousStatus"
+        const val FIELD_NEW_STATUS = "newStatus"
+        const val FIELD_CHANGED_BY = "changedBy"
+        const val FIELD_ACTOR_ROLE = "actorRole"
+        const val FIELD_CHANGED_AT = "changedAt"
+        const val FIELD_REASON = "reason"
+        const val STATUS_HISTORY_COLLECTION = "statusHistory"
+        const val UPDATE_REPORT_STATUS_FUNCTION = "updateReportStatus"
+        const val MODERATOR_CLAIM = "moderator"
         const val FIELD_ITEM_CATEGORY = "itemCategory"
         const val FIELD_REPORT_DATE_MILLIS = "reportDateMillis"
         const val FIELD_LOCATION = "location"

@@ -15,6 +15,9 @@ import com.tracecraft.app.feature.notifications.presentation.NotificationsViewMo
 import com.tracecraft.app.feature.profile.data.repository.FirebaseProfileRepository
 import com.tracecraft.app.feature.profile.domain.repository.ProfileRepository
 import com.tracecraft.app.feature.profile.presentation.ProfileViewModelFactory
+import com.tracecraft.app.feature.contacts.data.repository.FirebaseContactRequestRepository
+import com.tracecraft.app.feature.contacts.domain.repository.ContactRequestRepository
+import com.tracecraft.app.feature.contacts.presentation.ContactRequestsViewModelFactory
 import com.tracecraft.app.feature.messaging.data.repository.FirebaseMessagingRepository
 import com.tracecraft.app.feature.messaging.domain.repository.MessagingRepository
 import com.tracecraft.app.feature.messaging.presentation.ConversationsViewModelFactory
@@ -39,6 +42,8 @@ class AppContainer(context: Context) {
         FirebaseNotificationRepository(firebaseServices)
     val profileRepository: ProfileRepository = FirebaseProfileRepository(firebaseServices)
     val messagingRepository: MessagingRepository = FirebaseMessagingRepository(firebaseServices)
+    val contactRequestRepository: ContactRequestRepository =
+        FirebaseContactRequestRepository(firebaseServices)
 
     val onboardingRepository: OnboardingRepository =
         SharedPreferencesOnboardingRepository(context)
@@ -60,6 +65,8 @@ class AppContainer(context: Context) {
         NotificationsViewModelFactory(notificationRepository)
     val conversationsViewModelFactory: ViewModelProvider.Factory =
         ConversationsViewModelFactory(messagingRepository)
+    val contactRequestsViewModelFactory: ViewModelProvider.Factory =
+        ContactRequestsViewModelFactory(contactRequestRepository)
 
     fun messageThreadViewModelFactory(conversationId: String): ViewModelProvider.Factory =
         MessageThreadViewModelFactory(messagingRepository, conversationId)

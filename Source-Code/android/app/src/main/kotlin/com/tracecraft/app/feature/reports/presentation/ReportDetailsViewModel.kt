@@ -6,8 +6,10 @@ import com.google.firebase.FirebaseException
 import com.tracecraft.app.feature.reports.domain.model.ReportStatus
 import com.tracecraft.app.feature.reports.domain.repository.ReportRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -17,6 +19,7 @@ class ReportDetailsViewModel(
     private val _uiState = MutableStateFlow(ReportDetailsUiState())
     val uiState = _uiState.asStateFlow()
     private var loadedReportId: String? = null
+    private var statusHistoryJob: Job? = null
 
     fun load(reportId: String) {
         if (loadedReportId == reportId && _uiState.value.report != null) return
@@ -25,7 +28,39 @@ class ReportDetailsViewModel(
             _uiState.update { it.copy(isLoading = true, error = null) }
             try {
                 val report = reportRepository.getReport(reportId)
-                _uiState.update { it.copy(report = report, isLoading = false, error = null) }
+                val isModerator = reportRepository.isCurrentUserModerator()
+                _uiState.update {
+                    it.copy(
+                        report = report,
+                        isModerator = isModerator,
+                        isLoading = false,
+                        isLoadingHistory = true,
+                        error = null,
+                    )
+                }
+                statusHistoryJob?.cancel()
+                statusHistoryJob = viewModelScope.launch {
+                    reportRepository.observeStatusHistory(reportId)
+                        .catch { error ->
+                            if (error is CancellationException) throw error
+                            _uiState.update {
+                                it.copy(
+                                    isLoadingHistory = false,
+                                    historyError = error.localizedMessage
+                                        ?: "Unable to load status history.",
+                                )
+                            }
+                        }
+                        .collect { entries ->
+                            _uiState.update {
+                                it.copy(
+                                    statusHistory = entries,
+                                    isLoadingHistory = false,
+                                    historyError = null,
+                                )
+                            }
+                        }
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: FirebaseException) {
@@ -46,9 +81,9 @@ class ReportDetailsViewModel(
         }
     }
 
-    fun updateStatus(reportId: String, status: ReportStatus) {
+    fun updateStatus(reportId: String, status: ReportStatus, reason: String? = null) {
         performAction("Report status updated.") {
-            reportRepository.updateReportStatus(reportId, status)
+            reportRepository.updateReportStatus(reportId, status, reason)
         }
     }
 

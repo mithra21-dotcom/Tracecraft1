@@ -4,6 +4,7 @@ import com.tracecraft.app.feature.reports.domain.model.ReportSubmission
 import com.tracecraft.app.feature.reports.domain.model.ReportSearchFilters
 import com.tracecraft.app.feature.reports.domain.model.ReportSearchPage
 import com.tracecraft.app.feature.reports.domain.model.ReportStatus
+import com.tracecraft.app.feature.reports.domain.model.ReportStatusHistoryEntry
 import com.tracecraft.app.feature.reports.domain.model.TraceReport
 import kotlinx.coroutines.flow.Flow
 
@@ -13,7 +14,11 @@ interface ReportRepository {
 
     suspend fun getReport(reportId: String): TraceReport
 
-    suspend fun updateReportStatus(reportId: String, status: ReportStatus)
+    suspend fun updateReportStatus(reportId: String, status: ReportStatus, reason: String? = null)
+
+    fun observeStatusHistory(reportId: String): Flow<List<ReportStatusHistoryEntry>>
+
+    suspend fun isCurrentUserModerator(): Boolean
 
     suspend fun updateReportDetails(
         reportId: String,

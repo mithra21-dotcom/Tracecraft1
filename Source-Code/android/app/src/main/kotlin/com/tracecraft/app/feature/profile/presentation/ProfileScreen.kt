@@ -47,6 +47,7 @@ fun ProfileScreen(
     onSignOut: () -> Unit,
     onOpenMyReports: () -> Unit,
     onOpenMessages: () -> Unit,
+    onOpenContactRequests: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val profile = uiState.profile
@@ -154,6 +155,12 @@ fun ProfileScreen(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text("Private messages")
+        }
+        OutlinedButton(
+            onClick = onOpenContactRequests,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Contact requests")
         }
 
         OutlinedButton(

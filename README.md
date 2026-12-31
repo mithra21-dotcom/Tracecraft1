@@ -69,9 +69,18 @@ Cloud Storage, and Firebase Cloud Messaging. To enable them:
    device-token, and messaging access requires a verified account. Storage
    restricts report photos to owner-only JPEG uploads up to 8 MB and allows
    owners to delete their report photos.
-4. Download the Android `google-services.json` and place it at
+4. Install Node.js 22 and the Firebase CLI. From `Source-Code`, deploy the
+   Firestore rules/indexes, Storage rules, and Cloud Functions with
+   `firebase deploy --only firestore,storage,functions:tracecraft`. Cloud
+   Functions deployment requires a billing-enabled Firebase project.
+5. To authorize a moderator, set the Firebase Auth custom claim
+   `moderator: true` from a trusted Admin SDK environment and create
+   `moderators/{uid}` with `{ "active": true }` for moderator push alerts.
+   Never let the Android client assign moderator claims or write moderation
+   records.
+6. Download the Android `google-services.json` and place it at
    `Source-Code/android/app/google-services.json`.
-5. Build and run the app on an Android device or emulator with network access.
+7. Build and run the app on an Android device or emulator with network access.
    The notification screen requests Android 13+ notification permission.
 
 The Google Services Gradle plugin is applied only when that configuration file
@@ -87,24 +96,37 @@ stores reports in `reports` and device tokens under
 `users/{uid}/devices/{deviceId}`. The dashboard lists recent reports and links
 to filters for lost items, found items, missing pets, and found pets. Profile
 statistics use Firestore aggregate counts. FCM sending should be performed by
-a trusted server, not by embedding server credentials in the Android app.
+a trusted Cloud Function, not by embedding server credentials in the Android
+app. The `Source-Code/functions` handlers send FCM alerts for private messages,
+contact requests, report-detail/status changes, and moderation activity; they
+also persist user-scoped documents in `notifications`.
 Report forms capture item name/category, description, date and approximate
 location, or pet details and last-seen/found location. Found-pet reports also
 capture a found date and contact preference. Photographs are previewed,
 compressed to JPEG before upload, and stored under the signed-in owner's
 Firebase Storage path with upload progress and error feedback.
 Report detail pages show the report ID, photo, description, incident and post
-dates, approximate locality, landmark, and active/resolved status. Owners can
-edit report details, reopen or resolve a report, and delete the report and
-photo. The My Reports view filters all, lost-item, found-item, missing-pet,
-found-pet, and resolved reports. Private conversations are scoped to a report
-and its owner; message reads, sends, and read receipts are limited to the two
-participants by Firestore Rules. Deploy the rules before testing these flows.
+dates, approximate locality, landmark, and status. Statuses are `ACTIVE`,
+`UNDER_REVIEW`, `RESOLVED`, and `CLOSED`. Owners can move their own active or
+resolved reports between `ACTIVE` and `RESOLVED`; moderators with the custom
+claim can apply any status through the authenticated callable function, with a
+reason required when moving into `UNDER_REVIEW` or `CLOSED`. Every transition is written to
+`reports/{reportId}/statusHistory`; moderator actions also create
+`moderationRecords`. Owners can edit report details, reopen or resolve a
+report, and delete the report and photo. The My Reports view filters all,
+lost-item, found-item, missing-pet, found-pet, and resolved reports. Private
+conversations are scoped to a report and its owner; message reads, sends, and
+read receipts are limited to the two participants by Firestore Rules.
+Collections are created on first write: `users`, `reports`, `conversations`,
+`conversations/{id}/messages`, `notifications`, `contactRequests`,
+`moderationRecords`, and the server-managed `moderators` directory. Deploy the
+rules, `firestore.indexes.json`, and Functions before testing these flows.
 Approximate location uses coarse device permission and reverse-geocodes to a
 locality; users can enter or edit that locality manually. Coordinates are not
 stored. Search supports report type, exact item category, normalized exact
 locality, posted-date sorting, and cursor-based pages. Firestore may request a
 composite index for a combination of equality filters and date ordering; create
 the suggested index in Firebase Console when that query is first used.
-Owner report lists need an `ownerId` plus `createdAt` index; conversation lists
-need an array-contains `participants` plus `lastMessageAt` index.
+The checked-in indexes cover the report search filter combinations, owner
+report lists, conversation and notification feeds, contact request lists, and
+read-receipt queries.
