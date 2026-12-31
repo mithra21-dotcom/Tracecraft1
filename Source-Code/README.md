@@ -9,6 +9,11 @@ blue-and-white theme live under `android/app/src/main/kotlin/com/tracecraft/app`
 The animated splash leads into swipeable lost-item, found-item, and missing-pet
 onboarding pages; onboarding completion is saved locally.
 
+The authenticated experience includes email/password login and registration,
+a dashboard, reports, title search, notification setup, and profile/sign-out.
+Reports and device tokens use Firestore, report photos optionally use Firebase
+Storage, and FCM handles device tokens and foreground alerts.
+
 ## Requirements
 
 - JDK 17 or newer
@@ -30,4 +35,15 @@ The debug APK is written to
 `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 The application ID is `com.tracecraft.app`.
+
+## Firebase setup
+
+Register `com.tracecraft.app` in your Firebase project, enable Email/Password
+authentication, and add Firestore, Storage, and Cloud Messaging. Download the
+app's `google-services.json` to `android/app/google-services.json`. Configure
+Firebase Security Rules to allow signed-in report reads, owner-only report
+writes and photo uploads, and users to manage only their own device-token
+documents. Add the file before running the app to verify connectivity; builds
+without it remain supported but Firebase operations are unavailable. The JSON
+file is git-ignored and must not be committed.
 

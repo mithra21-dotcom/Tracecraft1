@@ -1,0 +1,17 @@
+package com.tracecraft.app.feature.reports.domain.model
+
+enum class ReportCategory(val label: String) {
+    LOST_ITEM("Lost item"),
+    FOUND_ITEM("Found item"),
+    MISSING_PET("Missing pet"),
+}
+
+data class TraceReport(
+    val id: String,
+    val ownerId: String,
+    val category: ReportCategory,
+    val title: String,
+    val description: String,
+    val imageUrl: String?,
+    val createdAtMillis: Long?,
+)

@@ -33,10 +33,14 @@ Source-Code/android/
         core/di/                  # App container and dependency wiring
         core/navigation/          # Navigation graph and destinations
         core/ui/components/       # Shared Material 3 components
-        feature/home/             # Data, domain, and MVVM presentation layers
+        feature/auth/             # Email/password sign-in and registration
+        feature/dashboard/        # Authenticated dashboard
+        feature/notifications/    # FCM device registration and notifications
         feature/onboarding/       # Intro pages and completion persistence
+        feature/profile/          # Account details and sign-out
+        feature/reports/          # Firestore reports and optional Storage photos
+        feature/search/           # Report search
         feature/splash/           # Animated launch experience
-        feature/settings/         # Settings destination
         ui/theme/                 # Compose theme
       res/                        # Android resources
   gradle/wrapper/                 # Pinned Gradle wrapper configuration
@@ -47,3 +51,30 @@ Source-Code/android/
 
 The existing Dart source files under `Source-Code/lib` are retained but are
 not part of the native Android build.
+
+## Firebase setup
+
+The app uses Firebase Authentication (Email/Password), Cloud Firestore,
+Cloud Storage, and Firebase Cloud Messaging. To enable them:
+
+1. Create a Firebase project and register an Android app with application ID
+   `com.tracecraft.app`.
+2. Enable **Email/Password** in Firebase Authentication.
+3. Add the Firestore database and Storage bucket. Configure rules so signed-in
+   users can read reports, users can only create or modify their own reports,
+   and users can only manage their own `users/{uid}/devices/{deviceId}` token
+   documents. Limit report-photo access to authenticated users and writes to
+   the owning user's `reports/{uid}/...` path.
+4. Download the Android `google-services.json` and place it at
+   `Source-Code/android/app/google-services.json`.
+5. Build and run the app on an Android device or emulator with network access.
+   The notification screen requests Android 13+ notification permission.
+
+The Google Services Gradle plugin is applied only when that configuration file
+exists. Therefore the project builds without Firebase configuration, but
+authentication, Firestore, Storage, and FCM cannot connect until a valid file
+is added and the corresponding Firebase services and rules are enabled. The
+configuration file is git-ignored; do not commit it. The app stores reports in
+the `reports` collection and device tokens under
+`users/{uid}/devices/{deviceId}`. FCM sending should be performed by a trusted
+server, not by embedding server credentials in the Android app.
