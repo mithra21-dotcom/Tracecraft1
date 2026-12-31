@@ -27,6 +27,7 @@ import com.tracecraft.app.feature.reports.domain.model.ReportCategory
 import com.tracecraft.app.feature.reports.domain.model.ReportSearchFilters
 import com.tracecraft.app.feature.reports.domain.model.ReportSearchPage
 import com.tracecraft.app.feature.reports.domain.model.ReportSortOrder
+import com.tracecraft.app.feature.reports.domain.model.ReportStatus
 import com.tracecraft.app.feature.reports.domain.model.ReportSubmission
 import com.tracecraft.app.feature.reports.domain.model.TraceReport
 import com.tracecraft.app.feature.reports.domain.repository.ReportRepository
@@ -57,6 +58,68 @@ class FirebaseReportRepository(
         observe(firebaseServices.requireFirestore().collection(REPORTS_COLLECTION)
             .orderBy(FIELD_CREATED_AT, Query.Direction.DESCENDING)
             .limit(MAX_REPORTS))
+
+    override fun observeMyReports(): Flow<List<TraceReport>> {
+        val userId = requireVerifiedUserId()
+        return observe(
+            firebaseServices.requireFirestore()
+                .collection(REPORTS_COLLECTION)
+                .whereEqualTo(FIELD_OWNER_ID, userId)
+                .orderBy(FIELD_CREATED_AT, Query.Direction.DESCENDING),
+        )
+    }
+
+    override suspend fun getReport(reportId: String): TraceReport {
+        requireVerifiedUserId()
+        val snapshot = firebaseServices.requireFirestore()
+            .collection(REPORTS_COLLECTION)
+            .document(reportId)
+            .get(Source.SERVER)
+            .await()
+        return snapshot.toTraceReport()
+            ?: throw IllegalStateException("This report is unavailable.")
+    }
+
+    override suspend fun updateReportStatus(reportId: String, status: ReportStatus) {
+        val reference = ownedReportReference(reportId)
+        reference.update(FIELD_STATUS, status.name).await()
+    }
+
+    override suspend fun updateReportDetails(
+        reportId: String,
+        title: String,
+        description: String,
+        locality: String,
+        location: String?,
+        itemCategory: String?,
+    ) {
+        require(title.trim().isNotEmpty()) { "Enter a report title." }
+        require(description.trim().isNotEmpty()) { "Add a description." }
+        require(locality.trim().isNotEmpty()) { "Enter an approximate locality." }
+        val reference = ownedReportReference(reportId)
+        reference.update(
+            mapOf(
+                FIELD_TITLE to title.trim(),
+                FIELD_TITLE_LOWERCASE to title.trim().lowercase(),
+                FIELD_DESCRIPTION to description.trim(),
+                FIELD_LOCALITY to locality.trim(),
+                FIELD_LOCALITY_KEY to normalizeLocality(locality),
+                FIELD_LOCATION to location?.trim()?.takeIf(String::isNotEmpty),
+                FIELD_ITEM_CATEGORY to itemCategory?.trim()?.takeIf(String::isNotEmpty),
+            ),
+        ).await()
+    }
+
+    override suspend fun deleteReport(reportId: String) {
+        val reference = ownedReportReference(reportId)
+        val snapshot = reference.get(Source.SERVER).await()
+        snapshot.getString(FIELD_IMAGE_URL)
+            ?.takeIf(String::isNotBlank)
+            ?.let { imageUrl ->
+                firebaseServices.requireStorage().getReferenceFromUrl(imageUrl).delete().await()
+            }
+        reference.delete().await()
+    }
 
     override suspend fun searchReports(
         filters: ReportSearchFilters,
@@ -156,6 +219,7 @@ class FirebaseReportRepository(
                 FIELD_DESCRIPTION to submission.description.trim(),
                 FIELD_IMAGE_URL to imageUrl,
                 FIELD_CREATED_AT to FieldValue.serverTimestamp(),
+                FIELD_STATUS to ReportStatus.ACTIVE.name,
                 FIELD_ITEM_CATEGORY to submission.itemCategory?.trim()?.takeIf(String::isNotEmpty),
                 FIELD_REPORT_DATE_MILLIS to submission.reportDateMillis,
                 FIELD_LOCATION to submission.location?.trim()?.takeIf(String::isNotEmpty),
@@ -358,6 +422,9 @@ class FirebaseReportRepository(
             description = getString(FIELD_DESCRIPTION).orEmpty(),
             imageUrl = getString(FIELD_IMAGE_URL),
             createdAtMillis = getTimestamp(FIELD_CREATED_AT)?.toDate()?.time,
+            status = getString(FIELD_STATUS)
+                ?.let { value -> ReportStatus.entries.firstOrNull { it.name == value } }
+                ?: ReportStatus.ACTIVE,
             itemCategory = getString(FIELD_ITEM_CATEGORY),
             locality = locality,
             location = getString(FIELD_LOCATION)?.takeIf { it != locality },
@@ -370,6 +437,23 @@ class FirebaseReportRepository(
                 ?.let { value -> ContactPreference.entries.firstOrNull { it.name == value } },
         )
     }
+
+    private suspend fun ownedReportReference(reportId: String) =
+        firebaseServices.requireFirestore()
+            .collection(REPORTS_COLLECTION)
+            .document(reportId)
+            .also { reference ->
+                val ownerId = reference.get(Source.SERVER).await().getString(FIELD_OWNER_ID)
+                if (ownerId != requireVerifiedUserId()) {
+                    throw IllegalStateException("You can only manage your own reports.")
+                }
+            }
+
+    private fun requireVerifiedUserId(): String =
+        firebaseServices.requireAuth().currentUser
+            ?.takeIf { it.isEmailVerified }
+            ?.uid
+            ?: throw IllegalStateException("Sign in with a verified email to manage reports.")
 
     private fun encodePageToken(document: DocumentSnapshot): String {
         val timestamp = document.getTimestamp(FIELD_CREATED_AT)
@@ -420,6 +504,7 @@ class FirebaseReportRepository(
         const val FIELD_DESCRIPTION = "description"
         const val FIELD_IMAGE_URL = "imageUrl"
         const val FIELD_CREATED_AT = "createdAt"
+        const val FIELD_STATUS = "status"
         const val FIELD_ITEM_CATEGORY = "itemCategory"
         const val FIELD_REPORT_DATE_MILLIS = "reportDateMillis"
         const val FIELD_LOCATION = "location"

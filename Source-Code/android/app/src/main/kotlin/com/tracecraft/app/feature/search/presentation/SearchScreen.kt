@@ -31,6 +31,7 @@ import com.tracecraft.app.feature.reports.presentation.ReportCard
 fun SearchScreen(
     viewModel: SearchViewModel,
     initialCategory: ReportCategory?,
+    onOpenReport: (String) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -128,7 +129,12 @@ fun SearchScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        uiState.reports.forEach { report -> ReportCard(report) }
+        uiState.reports.forEach { report ->
+            ReportCard(
+                report = report,
+                onOpenReport = { onOpenReport(report.id) },
+            )
+        }
 
         if (uiState.hasMore) {
             Button(

@@ -15,6 +15,7 @@ data class TraceReport(
     val description: String,
     val imageUrl: String?,
     val createdAtMillis: Long?,
+    val status: ReportStatus = ReportStatus.ACTIVE,
     val itemCategory: String? = null,
     val locality: String? = null,
     val location: String? = null,

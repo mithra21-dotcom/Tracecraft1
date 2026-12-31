@@ -45,6 +45,8 @@ import com.tracecraft.app.feature.profile.domain.model.UserProfile
 fun ProfileScreen(
     viewModel: ProfileViewModel,
     onSignOut: () -> Unit,
+    onOpenMyReports: () -> Unit,
+    onOpenMessages: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val profile = uiState.profile
@@ -139,6 +141,19 @@ fun ProfileScreen(
                 color = MaterialTheme.colorScheme.error,
             )
             uiState.statistics != null -> ReportStatisticsCards(uiState.statistics!!)
+        }
+
+        OutlinedButton(
+            onClick = onOpenMyReports,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Manage my reports")
+        }
+        OutlinedButton(
+            onClick = onOpenMessages,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Private messages")
         }
 
         OutlinedButton(

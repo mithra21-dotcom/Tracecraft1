@@ -15,11 +15,17 @@ import com.tracecraft.app.feature.notifications.presentation.NotificationsViewMo
 import com.tracecraft.app.feature.profile.data.repository.FirebaseProfileRepository
 import com.tracecraft.app.feature.profile.domain.repository.ProfileRepository
 import com.tracecraft.app.feature.profile.presentation.ProfileViewModelFactory
+import com.tracecraft.app.feature.messaging.data.repository.FirebaseMessagingRepository
+import com.tracecraft.app.feature.messaging.domain.repository.MessagingRepository
+import com.tracecraft.app.feature.messaging.presentation.ConversationsViewModelFactory
+import com.tracecraft.app.feature.messaging.presentation.MessageThreadViewModelFactory
 import com.tracecraft.app.feature.reports.data.repository.FirebaseReportRepository
 import com.tracecraft.app.feature.reports.data.repository.FusedApproximateLocationRepository
 import com.tracecraft.app.feature.reports.domain.repository.ApproximateLocationRepository
 import com.tracecraft.app.feature.reports.domain.repository.ReportRepository
 import com.tracecraft.app.feature.reports.presentation.ReportsViewModelFactory
+import com.tracecraft.app.feature.reports.presentation.MyReportsViewModelFactory
+import com.tracecraft.app.feature.reports.presentation.ReportDetailsViewModelFactory
 import com.tracecraft.app.feature.search.presentation.SearchViewModelFactory
 
 class AppContainer(context: Context) {
@@ -32,6 +38,7 @@ class AppContainer(context: Context) {
     val notificationRepository: NotificationRepository =
         FirebaseNotificationRepository(firebaseServices)
     val profileRepository: ProfileRepository = FirebaseProfileRepository(firebaseServices)
+    val messagingRepository: MessagingRepository = FirebaseMessagingRepository(firebaseServices)
 
     val onboardingRepository: OnboardingRepository =
         SharedPreferencesOnboardingRepository(context)
@@ -43,8 +50,17 @@ class AppContainer(context: Context) {
         ProfileViewModelFactory(profileRepository)
     val reportsViewModelFactory: ViewModelProvider.Factory =
         ReportsViewModelFactory(reportRepository, approximateLocationRepository)
+    val myReportsViewModelFactory: ViewModelProvider.Factory =
+        MyReportsViewModelFactory(reportRepository)
+    val reportDetailsViewModelFactory: ViewModelProvider.Factory =
+        ReportDetailsViewModelFactory(reportRepository)
     val searchViewModelFactory: ViewModelProvider.Factory =
         SearchViewModelFactory(reportRepository)
     val notificationsViewModelFactory: ViewModelProvider.Factory =
         NotificationsViewModelFactory(notificationRepository)
+    val conversationsViewModelFactory: ViewModelProvider.Factory =
+        ConversationsViewModelFactory(messagingRepository)
+
+    fun messageThreadViewModelFactory(conversationId: String): ViewModelProvider.Factory =
+        MessageThreadViewModelFactory(messagingRepository, conversationId)
 }

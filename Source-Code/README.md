@@ -58,13 +58,21 @@ Report photos are previewed and compressed to JPEG before upload at
 `reports/{uid}/{reportId}.jpg`; upload progress and errors are shown in the
 form. Profile statistics count the user's reports in each supported category.
 The dashboard supports search, lost/found items, missing/found pets, and recent
-community reports. Report forms request coarse location only to resolve an
+community reports. Detail pages show each report's photo, description, ID,
+dates, locality, landmark, and active/resolved status. Owners can edit report
+details, resolve or reopen reports, and delete their report and photo. My
+Reports provides All, Lost, Found, Missing pets, Found pets, and Resolved
+filters. Private report conversations store message timestamps and read
+receipts; only the two participants can access a conversation or its messages.
+Deploy `android/firestore.rules` and `android/storage.rules` before testing
+these operations. Report forms request coarse location only to resolve an
 approximate locality; the locality can also be entered or edited manually, and
 device coordinates are never persisted. Search filters by report type, exact
 item category, normalized exact locality, posted-date sort order, and supports
-cursor pagination. Firestore may prompt for a composite index when combining
-equality filters with date ordering; create the suggested index in Firebase
-Console when needed.
+cursor pagination. Firestore may prompt for composite indexes for search
+filters, owner report lists (`ownerId` and `createdAt`), or conversation lists
+(`participants` array-contains and `lastMessageAt`); create the suggested
+indexes in Firebase Console when prompted.
 Firebase Auth restores verified sessions on app launch; sign-out clears the
 local session. Add the config file before running the app to verify
 connectivity; builds without it remain supported but Firebase operations are

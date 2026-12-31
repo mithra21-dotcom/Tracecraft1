@@ -95,6 +95,7 @@ fun TracecraftApp(
             tracecraftNavigation(
                 appContainer = appContainer,
                 onNavigate = { destination -> navController.navigate(destination) },
+                onBack = { navController.popBackStack() },
                 onSignOut = {
                     appContainer.authRepository.signOut()
                     navController.navigate(AppDestination.LOGIN) {

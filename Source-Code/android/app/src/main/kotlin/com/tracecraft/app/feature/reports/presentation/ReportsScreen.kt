@@ -50,7 +50,10 @@ import com.tracecraft.app.feature.reports.domain.model.ReportCategory
 import com.tracecraft.app.feature.reports.domain.model.ReportSubmission
 
 @Composable
-fun ReportsScreen(viewModel: ReportsViewModel) {
+fun ReportsScreen(
+    viewModel: ReportsViewModel,
+    onOpenReport: (String) -> Unit,
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var title by remember { mutableStateOf("") }
     var itemCategory by remember { mutableStateOf("") }
@@ -420,7 +423,10 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             else -> uiState.reports.forEach { report ->
-                ReportCard(report = report)
+                ReportCard(
+                    report = report,
+                    onOpenReport = { onOpenReport(report.id) },
+                )
                 Spacer(modifier = Modifier.height(2.dp))
             }
         }

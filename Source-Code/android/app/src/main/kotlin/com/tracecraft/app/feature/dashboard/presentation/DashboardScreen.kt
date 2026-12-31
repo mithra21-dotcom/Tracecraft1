@@ -37,6 +37,7 @@ fun DashboardScreen(
     onOpenReports: () -> Unit,
     onOpenSearch: (ReportCategory?) -> Unit,
     onOpenProfile: () -> Unit,
+    onOpenReport: (String) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -112,7 +113,10 @@ fun DashboardScreen(
                 style = MaterialTheme.typography.bodyMedium,
             )
             else -> uiState.recentReports.forEach { report ->
-                ReportCard(report = report)
+                ReportCard(
+                    report = report,
+                    onOpenReport = { onOpenReport(report.id) },
+                )
             }
         }
     }

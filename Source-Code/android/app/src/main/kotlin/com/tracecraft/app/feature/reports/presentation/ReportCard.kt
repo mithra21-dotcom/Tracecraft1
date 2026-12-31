@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -17,7 +18,10 @@ import com.tracecraft.app.core.ui.components.TracecraftCard
 import com.tracecraft.app.feature.reports.domain.model.TraceReport
 
 @Composable
-fun ReportCard(report: TraceReport) {
+fun ReportCard(
+    report: TraceReport,
+    onOpenReport: (() -> Unit)? = null,
+) {
     TracecraftCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -37,6 +41,15 @@ fun ReportCard(report: TraceReport) {
                 Text(
                     text = report.category.label,
                     color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Text(
+                    text = report.status.label,
+                    color = if (report.status == com.tracecraft.app.feature.reports.domain.model.ReportStatus.RESOLVED) {
+                        MaterialTheme.colorScheme.tertiary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     style = MaterialTheme.typography.labelLarge,
                 )
                 if (report.imageUrl != null) {
@@ -77,6 +90,14 @@ fun ReportCard(report: TraceReport) {
             }
             report.contactPreference?.let { preference ->
                 ReportDetail(label = "Preferred contact", value = preference.label)
+            }
+            onOpenReport?.let { openReport ->
+                OutlinedButton(
+                    onClick = openReport,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("View report details")
+                }
             }
         }
     }

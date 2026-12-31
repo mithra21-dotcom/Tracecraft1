@@ -61,15 +61,14 @@ Cloud Storage, and Firebase Cloud Messaging. To enable them:
    `com.tracecraft.app`.
 2. Enable **Email/Password** in Firebase Authentication and keep the email
    verification and password-reset email templates enabled.
-3. Add the Firestore database and Storage bucket. Configure rules so signed-in
-   and email-verified users can read reports, users can only create or modify
-   their own reports, and each user can create/access only their own
-   `users/{uid}` profile and `users/{uid}/devices/{deviceId}` token documents.
-   Allow profile creation during registration before email verification;
-   require verification for report access and device-token writes. Allow
-   verified users to read profile pictures and only the owner to upload to
-   `profiles/{uid}/avatar` or `reports/{uid}/{reportId}.jpg`; restrict report
-   uploads to JPEG images no larger than 8 MB.
+3. Add the Firestore database and Storage bucket. Deploy the provided
+   `Source-Code/android/firestore.rules` and `Source-Code/android/storage.rules`
+   to enforce verified report access, owner-only report changes, and
+   participant-only conversation/message access. Profile creation is allowed
+   before email verification so registration can save its profile; report,
+   device-token, and messaging access requires a verified account. Storage
+   restricts report photos to owner-only JPEG uploads up to 8 MB and allows
+   owners to delete their report photos.
 4. Download the Android `google-services.json` and place it at
    `Source-Code/android/app/google-services.json`.
 5. Build and run the app on an Android device or emulator with network access.
@@ -94,9 +93,18 @@ location, or pet details and last-seen/found location. Found-pet reports also
 capture a found date and contact preference. Photographs are previewed,
 compressed to JPEG before upload, and stored under the signed-in owner's
 Firebase Storage path with upload progress and error feedback.
+Report detail pages show the report ID, photo, description, incident and post
+dates, approximate locality, landmark, and active/resolved status. Owners can
+edit report details, reopen or resolve a report, and delete the report and
+photo. The My Reports view filters all, lost-item, found-item, missing-pet,
+found-pet, and resolved reports. Private conversations are scoped to a report
+and its owner; message reads, sends, and read receipts are limited to the two
+participants by Firestore Rules. Deploy the rules before testing these flows.
 Approximate location uses coarse device permission and reverse-geocodes to a
 locality; users can enter or edit that locality manually. Coordinates are not
 stored. Search supports report type, exact item category, normalized exact
 locality, posted-date sorting, and cursor-based pages. Firestore may request a
 composite index for a combination of equality filters and date ordering; create
 the suggested index in Firebase Console when that query is first used.
+Owner report lists need an `ownerId` plus `createdAt` index; conversation lists
+need an array-contains `participants` plus `lastMessageAt` index.

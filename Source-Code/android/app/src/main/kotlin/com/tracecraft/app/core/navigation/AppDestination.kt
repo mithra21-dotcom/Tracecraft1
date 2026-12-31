@@ -7,13 +7,23 @@ object AppDestination {
     const val REGISTER = "register"
     const val DASHBOARD = "dashboard"
     const val REPORTS = "reports"
+    const val MY_REPORTS = "my-reports"
+    const val REPORT_DETAILS = "report-details/{reportId}"
+    const val REPORT_ID_ARGUMENT = "reportId"
     const val SEARCH = "search"
     const val SEARCH_WITH_CATEGORY = "search?category={category}"
     const val SEARCH_CATEGORY_ARGUMENT = "category"
     const val NOTIFICATIONS = "notifications"
     const val PROFILE = "profile"
+    const val MESSAGES = "messages"
+    const val MESSAGES_WITH_REPORT = "messages?reportId={reportId}"
+    const val MESSAGE_THREAD = "message-thread/{conversationId}"
+    const val CONVERSATION_ID_ARGUMENT = "conversationId"
 
     fun searchByCategory(category: String): String = "$SEARCH?category=$category"
+    fun reportDetails(reportId: String): String = "report-details/$reportId"
+    fun messagesForReport(reportId: String): String = "messages?reportId=$reportId"
+    fun messageThread(conversationId: String): String = "message-thread/$conversationId"
 
     val mainDestinations = setOf(
         DASHBOARD,
