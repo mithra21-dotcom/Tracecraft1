@@ -68,7 +68,8 @@ Cloud Storage, and Firebase Cloud Messaging. To enable them:
    Allow profile creation during registration before email verification;
    require verification for report access and device-token writes. Allow
    verified users to read profile pictures and only the owner to upload to
-   `profiles/{uid}/avatar` or `reports/{uid}/{reportId}`.
+   `profiles/{uid}/avatar` or `reports/{uid}/{reportId}.jpg`; restrict report
+   uploads to JPEG images no larger than 8 MB.
 4. Download the Android `google-services.json` and place it at
    `Source-Code/android/app/google-services.json`.
 5. Build and run the app on an Android device or emulator with network access.
@@ -89,5 +90,7 @@ to filters for lost items, found items, missing pets, and found pets. Profile
 statistics use Firestore aggregate counts. FCM sending should be performed by
 a trusted server, not by embedding server credentials in the Android app.
 Report forms capture item name/category, description, date and approximate
-location, or pet details and last-seen/found location; every report includes a
-photograph stored in Firebase Storage.
+location, or pet details and last-seen/found location. Found-pet reports also
+capture a found date and contact preference. Photographs are previewed,
+compressed to JPEG before upload, and stored under the signed-in owner's
+Firebase Storage path with upload progress and error feedback.

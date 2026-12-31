@@ -1,22 +1,50 @@
 package com.tracecraft.app.feature.reports.data.repository
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.net.Uri
+import android.util.Log
+import androidx.exifinterface.media.ExifInterface
+import com.google.android.gms.tasks.OnCanceledListener
+import com.google.android.gms.tasks.OnFailureListener
+import com.google.android.gms.tasks.OnSuccessListener
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
+import com.google.firebase.storage.OnProgressListener
+import com.google.firebase.storage.StorageMetadata
+import com.google.firebase.storage.UploadTask
 import com.tracecraft.app.core.firebase.FirebaseServices
+import com.tracecraft.app.feature.reports.domain.model.ContactPreference
 import com.tracecraft.app.feature.reports.domain.model.ReportCategory
 import com.tracecraft.app.feature.reports.domain.model.ReportSubmission
 import com.tracecraft.app.feature.reports.domain.model.TraceReport
 import com.tracecraft.app.feature.reports.domain.repository.ReportRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 class FirebaseReportRepository(
     private val firebaseServices: FirebaseServices,
+    context: Context,
 ) : ReportRepository {
+    private val appContext = context.applicationContext
+
     override fun observeReports(): Flow<List<TraceReport>> =
         observe(firebaseServices.requireFirestore().collection(REPORTS_COLLECTION)
             .orderBy(FIELD_CREATED_AT, Query.Direction.DESCENDING)
@@ -36,7 +64,10 @@ class FirebaseReportRepository(
         return observe(firestoreQuery.limit(MAX_REPORTS))
     }
 
-    override suspend fun createReport(submission: ReportSubmission) {
+    override suspend fun createReport(
+        submission: ReportSubmission,
+        onPhotoUploadProgress: (Float) -> Unit,
+    ) {
         validateSubmission(submission)
         val auth = firebaseServices.requireAuth()
         val user = auth.currentUser
@@ -47,11 +78,28 @@ class FirebaseReportRepository(
         }
         val firestore = firebaseServices.requireFirestore()
         val reportReference = firestore.collection(REPORTS_COLLECTION).document()
-        val imageReference = firebaseServices.requireStorage()
-            .reference
-            .child("reports/$userId/${reportReference.id}")
-        imageReference.putFile(submission.imageUri).await()
-        val imageUrl = imageReference.downloadUrl.await().toString()
+        val compressedPhoto = withContext(Dispatchers.IO) {
+            compressPhoto(submission.imageUri)
+        }
+        val imageUrl = try {
+            val imageReference = firebaseServices.requireStorage()
+                .reference
+                .child("reports/$userId/${reportReference.id}.jpg")
+            onPhotoUploadProgress(0f)
+            imageReference.putFile(
+                Uri.fromFile(compressedPhoto),
+                StorageMetadata.Builder()
+                    .setContentType("image/jpeg")
+                    .build(),
+            ).awaitWithProgress(onPhotoUploadProgress)
+            imageReference.downloadUrl.await().toString()
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) {
+                if (compressedPhoto.exists() && !compressedPhoto.delete()) {
+                    Log.w(TAG, "Could not delete the temporary compressed report photo.")
+                }
+            }
+        }
 
         reportReference.set(
             mapOf(
@@ -71,8 +119,123 @@ class FirebaseReportRepository(
                 FIELD_ANIMAL_TYPE to submission.animalType?.trim()?.takeIf(String::isNotEmpty),
                 FIELD_BREED to submission.breed?.trim()?.takeIf(String::isNotEmpty),
                 FIELD_COLOR to submission.color?.trim()?.takeIf(String::isNotEmpty),
+                FIELD_CONTACT_PREFERENCE to submission.contactPreference?.name,
             ),
         ).await()
+    }
+
+    private suspend fun compressPhoto(uri: Uri): File {
+        val contentResolver = appContext.contentResolver
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        val boundsStream = contentResolver.openInputStream(uri)
+            ?: throw IOException("The selected photo could not be opened.")
+        boundsStream.use { input ->
+            BitmapFactory.decodeStream(input, null, bounds)
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            throw IOException("The selected file is not a supported image.")
+        }
+        val orientation = contentResolver.openInputStream(uri)?.use { input ->
+            ExifInterface(input).rotationDegrees
+        } ?: 0
+        val sampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight)
+        val bitmap = contentResolver.openInputStream(uri)?.use { input ->
+            BitmapFactory.decodeStream(
+                input,
+                null,
+                BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                },
+            )
+        } ?: throw IOException("The selected photo could not be decoded.")
+
+        val file = File.createTempFile("tracecraft-report-", ".jpg", appContext.cacheDir)
+        var image: Bitmap? = bitmap
+        var compressed = false
+        try {
+            if (orientation != 0) {
+                val rotated = Bitmap.createBitmap(
+                    bitmap,
+                    0,
+                    0,
+                    bitmap.width,
+                    bitmap.height,
+                    Matrix().apply { postRotate(orientation.toFloat()) },
+                    true,
+                )
+                if (rotated !== bitmap) {
+                    bitmap.recycle()
+                    image = rotated
+                }
+            }
+            FileOutputStream(file).use { output ->
+                if (image?.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output) != true) {
+                    throw IOException("The selected photo could not be compressed.")
+                }
+            }
+            if (file.length() > MAX_PHOTO_SIZE_BYTES) {
+                throw IOException("The compressed photo exceeds the 8 MB upload limit.")
+            }
+            compressed = true
+            return file
+        } finally {
+            image?.recycle()
+            if (!compressed) file.delete()
+        }
+    }
+
+    private suspend fun UploadTask.awaitWithProgress(
+        onProgress: (Float) -> Unit,
+    ) = suspendCancellableCoroutine { continuation ->
+        val isComplete = AtomicBoolean(false)
+        val progressListener = OnProgressListener<UploadTask.TaskSnapshot> { snapshot ->
+            val fraction = if (snapshot.totalByteCount > 0) {
+                snapshot.bytesTransferred.toFloat() / snapshot.totalByteCount
+            } else {
+                0f
+            }
+            onProgress(fraction.coerceIn(0f, 1f))
+        }
+        val successListener = OnSuccessListener<UploadTask.TaskSnapshot> {
+            if (isComplete.compareAndSet(false, true) && continuation.isActive) {
+                continuation.resume(Unit)
+            }
+        }
+        val failureListener = OnFailureListener { error ->
+            if (isComplete.compareAndSet(false, true) && continuation.isActive) {
+                continuation.resumeWithException(error)
+            }
+        }
+        val canceledListener = OnCanceledListener {
+            if (isComplete.compareAndSet(false, true) && continuation.isActive) {
+                continuation.resumeWithException(CancellationException("Photo upload was canceled."))
+            }
+        }
+
+        addOnProgressListener(progressListener)
+        addOnSuccessListener(successListener)
+        addOnFailureListener(failureListener)
+        addOnCanceledListener(canceledListener)
+        continuation.invokeOnCancellation {
+            isComplete.set(true)
+            removeOnProgressListener(progressListener)
+            removeOnSuccessListener(successListener)
+            removeOnFailureListener(failureListener)
+            removeOnCanceledListener(canceledListener)
+            cancel()
+        }
+    }
+
+    private fun calculateInSampleSize(width: Int, height: Int): Int {
+        var sampleSize = 1
+        while (
+            width / sampleSize > MAX_PHOTO_DIMENSION ||
+            height / sampleSize > MAX_PHOTO_DIMENSION
+        ) {
+            sampleSize *= 2
+        }
+        return sampleSize
     }
 
     private fun validateSubmission(submission: ReportSubmission) {
@@ -96,10 +259,17 @@ class FirebaseReportRepository(
         }
         if (
             (submission.category == ReportCategory.LOST_ITEM ||
-                submission.category == ReportCategory.FOUND_ITEM) &&
+                submission.category == ReportCategory.FOUND_ITEM ||
+                submission.category == ReportCategory.FOUND_PET) &&
             submission.reportDateMillis == null
         ) {
             throw IllegalArgumentException("Select the date for this report.")
+        }
+        if (
+            submission.category == ReportCategory.FOUND_PET &&
+            submission.contactPreference == null
+        ) {
+            throw IllegalArgumentException("Choose a contact preference.")
         }
     }
 
@@ -145,6 +315,11 @@ class FirebaseReportRepository(
                             animalType = document.getString(FIELD_ANIMAL_TYPE),
                             breed = document.getString(FIELD_BREED),
                             color = document.getString(FIELD_COLOR),
+                            contactPreference = document
+                                .getString(FIELD_CONTACT_PREFERENCE)
+                                ?.let { value ->
+                                    ContactPreference.entries.firstOrNull { it.name == value }
+                                },
                         )
                     }
                 })
@@ -168,6 +343,11 @@ class FirebaseReportRepository(
         const val FIELD_ANIMAL_TYPE = "animalType"
         const val FIELD_BREED = "breed"
         const val FIELD_COLOR = "color"
+        const val FIELD_CONTACT_PREFERENCE = "contactPreference"
         const val MAX_REPORTS = 50L
+        const val MAX_PHOTO_DIMENSION = 1600
+        const val JPEG_QUALITY = 82
+        const val MAX_PHOTO_SIZE_BYTES = 8 * 1024 * 1024L
+        const val TAG = "TracecraftReportPhoto"
     }
 }

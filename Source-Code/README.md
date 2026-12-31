@@ -53,10 +53,12 @@ reads and owner-only uploads. Lost/found item reports require an item name and
 category, description, date, approximate location, and photograph. Missing-pet
 reports capture pet name, animal type, breed, colour, description, photograph,
 and last-seen location. Found-item reports also include optional additional
-information. Report photos are stored at `reports/{uid}/{reportId}`. Profile
-statistics count the user's reports in each supported category. The dashboard
-supports search, lost/found items, missing/found pets, and recent community
-reports.
+information. Found-pet reports include a found date and contact preference.
+Report photos are previewed and compressed to JPEG before upload at
+`reports/{uid}/{reportId}.jpg`; upload progress and errors are shown in the
+form. Profile statistics count the user's reports in each supported category.
+The dashboard supports search, lost/found items, missing/found pets, and recent
+community reports.
 Firebase Auth restores verified sessions on app launch; sign-out clears the
 local session. Add the config file before running the app to verify
 connectivity; builds without it remain supported but Firebase operations are

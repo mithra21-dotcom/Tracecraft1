@@ -14,4 +14,5 @@ data class ReportSubmission(
     val animalType: String? = null,
     val breed: String? = null,
     val color: String? = null,
+    val contactPreference: ContactPreference? = null,
 )

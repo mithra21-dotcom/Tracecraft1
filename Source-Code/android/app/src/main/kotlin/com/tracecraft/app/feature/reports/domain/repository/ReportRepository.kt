@@ -9,5 +9,8 @@ interface ReportRepository {
 
     fun searchReports(query: String): Flow<List<TraceReport>>
 
-    suspend fun createReport(submission: ReportSubmission)
+    suspend fun createReport(
+        submission: ReportSubmission,
+        onPhotoUploadProgress: (Float) -> Unit,
+    )
 }

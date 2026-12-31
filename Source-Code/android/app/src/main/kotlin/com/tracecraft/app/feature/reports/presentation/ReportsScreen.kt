@@ -20,6 +20,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -40,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.tracecraft.app.core.ui.components.SectionHeading
 import com.tracecraft.app.core.ui.components.TracecraftCard
+import com.tracecraft.app.feature.reports.domain.model.ContactPreference
 import com.tracecraft.app.feature.reports.domain.model.ReportCategory
 import com.tracecraft.app.feature.reports.domain.model.ReportSubmission
 
@@ -53,6 +55,7 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
     var animalType by remember { mutableStateOf("") }
     var breed by remember { mutableStateOf("") }
     var color by remember { mutableStateOf("") }
+    var contactPreference by remember { mutableStateOf<ContactPreference?>(null) }
     var location by remember { mutableStateOf("") }
     var reportDateMillis by remember { mutableStateOf<Long?>(null) }
     var category by remember { mutableStateOf(ReportCategory.LOST_ITEM) }
@@ -64,8 +67,10 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
     val isPetReport = category == ReportCategory.MISSING_PET ||
         category == ReportCategory.FOUND_PET
     val needsEventDate = category == ReportCategory.LOST_ITEM ||
-        category == ReportCategory.FOUND_ITEM
+        category == ReportCategory.FOUND_ITEM ||
+        category == ReportCategory.FOUND_PET
     val isFoundItem = category == ReportCategory.FOUND_ITEM
+    val isFoundPet = category == ReportCategory.FOUND_PET
 
     LaunchedEffect(uiState.submissionMessage) {
         if (uiState.submissionMessage == REPORT_SUCCESS) {
@@ -76,6 +81,7 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
             animalType = ""
             breed = ""
             color = ""
+            contactPreference = null
             location = ""
             reportDateMillis = null
             imageUri = null
@@ -186,9 +192,30 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
                         minLines = 2,
                     )
                 }
+                if (isFoundPet) {
+                    Text(
+                        text = "Preferred contact",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ContactPreference.entries.forEach { preference ->
+                            FilterChip(
+                                selected = contactPreference == preference,
+                                onClick = { contactPreference = preference },
+                                label = { Text(preference.label) },
+                            )
+                        }
+                    }
+                }
                 if (needsEventDate) {
                     ReportDateSelector(
-                        label = if (category == ReportCategory.LOST_ITEM) "Date lost" else "Found date",
+                        label = when (category) {
+                            ReportCategory.LOST_ITEM -> "Date lost"
+                            else -> "Found date"
+                        },
                         dateMillis = reportDateMillis,
                         onDateSelected = { reportDateMillis = it },
                     )
@@ -201,7 +228,8 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
                         Text(
                             when (category) {
                                 ReportCategory.LOST_ITEM -> "Approximate location"
-                                ReportCategory.FOUND_ITEM, ReportCategory.FOUND_PET -> "Found location"
+                                ReportCategory.FOUND_ITEM -> "Found location"
+                                ReportCategory.FOUND_PET -> "Approximate found location"
                                 ReportCategory.MISSING_PET -> "Last seen location"
                             },
                         )
@@ -239,6 +267,28 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
                         },
                     )
                 }
+                if (uiState.isCompressingPhoto) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.height(20.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Text("Preparing and compressing photo…")
+                    }
+                } else {
+                    uiState.photoUploadProgress?.let { progress ->
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Text("Uploading photo: ${(progress * 100).toInt()}%")
+                        }
+                    }
+                }
                 Button(
                     onClick = {
                         validationMessage = validateReport(
@@ -251,6 +301,7 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
                             animalType = animalType,
                             breed = breed,
                             color = color,
+                            contactPreference = contactPreference,
                             imageUri = imageUri,
                         )
                         if (validationMessage == null) {
@@ -270,6 +321,7 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
                                         animalType = animalType.takeIf { isPetReport },
                                         breed = breed.takeIf { isPetReport },
                                         color = color.takeIf { isPetReport },
+                                        contactPreference = contactPreference.takeIf { isFoundPet },
                                     ),
                                 )
                             }
@@ -374,6 +426,7 @@ private fun validateReport(
     animalType: String,
     breed: String,
     color: String,
+    contactPreference: ContactPreference?,
     imageUri: Uri?,
 ): String? {
     val isPetReport = category == ReportCategory.MISSING_PET ||
@@ -384,9 +437,14 @@ private fun validateReport(
     if (isPetReport && animalType.isBlank()) return "Enter the animal type."
     if (isPetReport && breed.isBlank()) return "Enter the breed or enter Unknown."
     if (isPetReport && color.isBlank()) return "Enter the pet's colour."
+    if (category == ReportCategory.FOUND_PET && contactPreference == null) {
+        return "Choose a contact preference."
+    }
     if (description.isBlank()) return "Add a description or item details."
     if (
-        (category == ReportCategory.LOST_ITEM || category == ReportCategory.FOUND_ITEM) &&
+        (category == ReportCategory.LOST_ITEM ||
+            category == ReportCategory.FOUND_ITEM ||
+            category == ReportCategory.FOUND_PET) &&
         reportDateMillis == null
     ) {
         return "Select the date for this report."

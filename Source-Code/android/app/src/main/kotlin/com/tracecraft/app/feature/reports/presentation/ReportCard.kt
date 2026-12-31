@@ -70,6 +70,9 @@ fun ReportCard(report: TraceReport) {
             report.additionalInformation?.let { value ->
                 ReportDetail(label = "Additional information", value = value)
             }
+            report.contactPreference?.let { preference ->
+                ReportDetail(label = "Preferred contact", value = preference.label)
+            }
         }
     }
 }

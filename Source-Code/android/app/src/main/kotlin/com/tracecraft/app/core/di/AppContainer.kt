@@ -23,7 +23,8 @@ import com.tracecraft.app.feature.search.presentation.SearchViewModelFactory
 class AppContainer(context: Context) {
     val firebaseServices = FirebaseServices(context)
     val authRepository: AuthRepository = FirebaseAuthRepository(firebaseServices)
-    val reportRepository: ReportRepository = FirebaseReportRepository(firebaseServices)
+    val reportRepository: ReportRepository =
+        FirebaseReportRepository(firebaseServices, context.applicationContext)
     val notificationRepository: NotificationRepository =
         FirebaseNotificationRepository(firebaseServices)
     val profileRepository: ProfileRepository = FirebaseProfileRepository(firebaseServices)

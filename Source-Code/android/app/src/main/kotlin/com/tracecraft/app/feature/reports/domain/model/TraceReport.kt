@@ -22,4 +22,5 @@ data class TraceReport(
     val animalType: String? = null,
     val breed: String? = null,
     val color: String? = null,
+    val contactPreference: ContactPreference? = null,
 )
