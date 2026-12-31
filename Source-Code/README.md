@@ -1,20 +1,28 @@
-# Source-Code/
+# Tracecraft Android
 
-The Flutter application lives here. All `flutter` commands run from this folder.
+The native Tracecraft application is in `android/`. It uses Kotlin, Jetpack
+Compose, and Material 3. The Dart/Flutter source files in this folder are
+retained but are not used to build the native Android application.
+
+## Requirements
+
+- JDK 17 or newer
+- Android SDK Platform 36 and Android SDK Build-Tools
+
+Open `android/` in Android Studio to install missing SDK components, or set
+`ANDROID_HOME` to your Android SDK location.
+
+## Build
+
+From this directory, run:
 
 ```powershell
-cd Source-Code
-flutter pub get
-flutter run -d chrome --web-port=8080
-flutter run            # Android device / emulator
-flutter build apk --release
+cd android
+.\gradlew.bat :app:assembleDebug
 ```
 
-## Starting a new project here
+The debug APK is written to
+`android/app/build/outputs/apk/debug/app-debug.apk`.
 
-If this folder is empty, scaffold the app in place:
-
-```powershell
-flutter create . --project-name <your_app> --org com.example --platforms=android,web
-```
+The application ID is `com.tracecraft.app`.
 
